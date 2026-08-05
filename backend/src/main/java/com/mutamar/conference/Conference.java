@@ -23,6 +23,8 @@ public class Conference {
 
     private String title;
 
+    private String tagline;
+
     private LocalDate dateDebut;
     private LocalDate dateFin;
 

@@ -1,0 +1,38 @@
+package com.mutamar.conference;
+
+import com.mutamar.conference.dto.CreateTrackRequest;
+import com.mutamar.conference.dto.TrackResponse;
+import com.mutamar.identity.User;
+import com.mutamar.identity.UserService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequiredArgsConstructor
+public class TrackController {
+
+    private final TrackService trackService;
+    private final UserService userService;
+
+    @PostMapping("/api/conferences/{confId}/tracks")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TrackResponse create(@AuthenticationPrincipal UserDetails userDetails,
+                                @PathVariable Long confId,
+                                @Valid @RequestBody CreateTrackRequest request) {
+        User current = userService.getByEmail(userDetails.getUsername());
+        return trackService.create(current.getId(), confId, request);
+    }
+
+    @GetMapping("/api/conferences/{confId}/tracks")
+    public List<TrackResponse> list(@AuthenticationPrincipal UserDetails userDetails,
+                                    @PathVariable Long confId) {
+        User current = userService.getByEmail(userDetails.getUsername());
+        return trackService.listByConference(current.getId(), confId);
+    }
+}
