@@ -26,4 +26,7 @@ public class User {
     private UserStatus status = UserStatus.ACTIVE;
 
     private String openAlexId;
+
+    @Column(nullable = false)
+    private String password;
 }
