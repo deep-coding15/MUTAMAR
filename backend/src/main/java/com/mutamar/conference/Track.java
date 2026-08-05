@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,9 @@ public class Track {
 
     private LocalTime heureDebut;
     private LocalTime heureFin;
+
+    private LocalDateTime cfpOpenDate;
+    private LocalDateTime cfpCloseDate;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "conference_id", nullable = false)

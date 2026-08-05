@@ -22,7 +22,7 @@ public class MutamarUserDetailsService implements UserDetailsService {
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getEmail())
                 .password(user.getPassword())
-                .authorities() // les rôles seront gérés dans une étape ultérieure
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER"))
                 .build();
     }
 }

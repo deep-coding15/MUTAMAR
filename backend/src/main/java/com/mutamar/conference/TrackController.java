@@ -1,5 +1,6 @@
 package com.mutamar.conference;
 
+import com.mutamar.conference.dto.ConfigureCfpRequest;
 import com.mutamar.conference.dto.CreateTrackRequest;
 import com.mutamar.conference.dto.TrackResponse;
 import com.mutamar.identity.User;
@@ -34,5 +35,18 @@ public class TrackController {
                                     @PathVariable Long confId) {
         User current = userService.getByEmail(userDetails.getUsername());
         return trackService.listByConference(current.getId(), confId);
+    }
+
+    @PutMapping("/api/tracks/{trackId}/cfp")
+    public TrackResponse configureCfp(@AuthenticationPrincipal UserDetails userDetails,
+                                      @PathVariable Long trackId,
+                                      @Valid @RequestBody ConfigureCfpRequest request) {
+        User current = userService.getByEmail(userDetails.getUsername());
+        return trackService.configureCfp(current.getId(), trackId, request);
+    }
+
+    @GetMapping("/api/tracks/{trackId}/cfp-status")
+    public boolean cfpStatus(@PathVariable Long trackId) {
+        return trackService.isCfpOpen(trackId);
     }
 }

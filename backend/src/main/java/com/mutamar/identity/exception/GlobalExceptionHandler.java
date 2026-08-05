@@ -3,6 +3,8 @@ package com.mutamar.identity.exception;
 
 import com.mutamar.common.exception.ForbiddenException;
 import com.mutamar.common.exception.ResourceNotFoundException;
+import com.mutamar.common.exception.ValidationException;
+import com.mutamar.submission.exception.CfpClosedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -32,6 +34,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ErrorResponse handleForbidden(ForbiddenException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    @ExceptionHandler(ValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleValidation(ValidationException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    @ExceptionHandler(CfpClosedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleCfpClosed(CfpClosedException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 

@@ -4,6 +4,7 @@ import com.mutamar.conference.Track;
 import lombok.Getter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Getter
@@ -16,9 +17,12 @@ public class TrackResponse {
     private final LocalTime heureDebut;
     private final LocalTime heureFin;
     private final Long conferenceId;
+    private final LocalDateTime cfpOpenDate;
+    private final LocalDateTime cfpCloseDate;
 
     private TrackResponse(Long id, String name, LocalDate dateDebut, LocalDate dateFin,
-                          LocalTime heureDebut, LocalTime heureFin, Long conferenceId) {
+                          LocalTime heureDebut, LocalTime heureFin, Long conferenceId,
+                          LocalDateTime cfpOpenDate, LocalDateTime cfpCloseDate) {
         this.id = id;
         this.name = name;
         this.dateDebut = dateDebut;
@@ -26,6 +30,8 @@ public class TrackResponse {
         this.heureDebut = heureDebut;
         this.heureFin = heureFin;
         this.conferenceId = conferenceId;
+        this.cfpOpenDate = cfpOpenDate;
+        this.cfpCloseDate = cfpCloseDate;
     }
 
     public static TrackResponse from(Track t) {
@@ -33,7 +39,8 @@ public class TrackResponse {
                 t.getId(), t.getName(),
                 t.getDateDebut(), t.getDateFin(),
                 t.getHeureDebut(), t.getHeureFin(),
-                t.getConference().getId()
+                t.getConference().getId(),
+                t.getCfpOpenDate(), t.getCfpCloseDate()
         );
     }
 }
