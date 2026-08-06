@@ -6,6 +6,11 @@ import com.mutamar.conference.dto.TrackResponse;
 import com.mutamar.identity.AuthorizationService;
 import com.mutamar.identity.Role;
 import com.mutamar.identity.ScopeType;
+import com.mutamar.identity.User;
+import com.mutamar.identity.UserRoleAssignment;
+import com.mutamar.identity.UserRoleAssignmentRepository;
+import com.mutamar.identity.UserRoleStatus;
+import com.mutamar.identity.UserService;
 import com.mutamar.common.exception.ForbiddenException;
 import com.mutamar.common.exception.ResourceNotFoundException;
 import com.mutamar.common.exception.ValidationException;
@@ -24,6 +29,8 @@ public class TrackService {
     private final ConferenceRepository conferenceRepository;
     private final ConferenceService conferenceService;
     private final AuthorizationService authorizationService;
+    private final UserRoleAssignmentRepository userRoleAssignmentRepository;
+    private final UserService userService;
 
     @Transactional
     public TrackResponse create(Long creatorId, Long confId, CreateTrackRequest request) {
@@ -88,6 +95,51 @@ public class TrackService {
         return now.isAfter(track.getCfpOpenDate()) && now.isBefore(track.getCfpCloseDate());
     }
 
+    @Transactional
+    public void addReviewerToPool(Long currentUserId, Long trackId, Long userToInviteId) {
+        
+        Track track = trackRepository.findById(trackId)
+                .orElseThrow(() -> new ResourceNotFoundException("Track not found: " + trackId));
+
+        Conference conference = track.getConference();
+        Long confId = conference.getId();
+        Long orgId = conference.getOrganisation().getId();
+
+        boolean isOrganiser = authorizationService.hasActiveRole(
+                currentUserId, Role.ORGANISER, ScopeType.ORGANISATION, orgId);
+        boolean isChair = authorizationService.hasActiveRole(
+                currentUserId, Role.CHAIR_CONFERENCE, ScopeType.CONFERENCE, confId);
+        boolean isMetaReviewer = authorizationService.hasActiveRole(
+                currentUserId, Role.META_REVIEWER, ScopeType.TRACK, trackId);
+
+        if (!isOrganiser && !isChair && !isMetaReviewer) {
+            throw new ForbiddenException("Must be ORGANISER or CHAIR_CONFERENCE or META_REVIEWER to add a reviewer to the pool");
+        }
+
+        User userToInvite = userService.getById(userToInviteId);
+
+        boolean userRoleAssignmentAlreadyExists = userRoleAssignmentRepository.existsByUserIdAndRoleAndScopeTypeAndScopeId(
+            userToInviteId, Role.REVIEWER, ScopeType.TRACK, trackId);
+
+        if (userRoleAssignmentAlreadyExists) {
+            throw new ValidationException("User has already been added to the reviewer pool for this track");
+        }
+
+        UserRoleAssignment assignment = new UserRoleAssignment();
+        assignment.setRole(Role.REVIEWER);
+        assignment.setScopeType(ScopeType.TRACK);
+        assignment.setScopeId(trackId);
+        assignment.setStatus(UserRoleStatus.PENDING);
+        // Comment corresponding to the PENDING status
+        assignment.setComment("Invitation pending: awaiting user's response");
+        assignment.setUser(userToInvite);
+
+        //TODO: Send email invitation to userToInvite with a link to accept the role assignment
+        //TODO: add a log entry for this action
+
+        userRoleAssignmentRepository.save(assignment);
+    }
+
     @Transactional(readOnly = true)
     public List<TrackResponse> listByConference(Long currentUserId, Long confId) {
         Conference conference = conferenceRepository.findById(confId)
@@ -105,4 +157,5 @@ public class TrackService {
                 .map(TrackResponse::from)
                 .toList();
     }
+
 }

@@ -2,6 +2,7 @@ package com.mutamar.conference;
 
 import com.mutamar.conference.dto.ConfigureCfpRequest;
 import com.mutamar.conference.dto.CreateTrackRequest;
+import com.mutamar.conference.dto.InviteReviewerRequest;
 import com.mutamar.conference.dto.TrackResponse;
 import com.mutamar.identity.User;
 import com.mutamar.identity.UserService;
@@ -48,5 +49,14 @@ public class TrackController {
     @GetMapping("/api/tracks/{trackId}/cfp-status")
     public boolean cfpStatus(@PathVariable Long trackId) {
         return trackService.isCfpOpen(trackId);
+    }
+
+    @PostMapping("/api/tracks/{trackId}/reviewers")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void inviteReviewer(@AuthenticationPrincipal UserDetails userDetails,
+                               @PathVariable Long trackId,
+                               @Valid @RequestBody InviteReviewerRequest request) {
+        User current = userService.getByEmail(userDetails.getUsername());
+        trackService.addReviewerToPool(current.getId(), trackId, request.getUserId());
     }
 }

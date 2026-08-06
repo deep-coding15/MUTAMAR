@@ -29,6 +29,9 @@ public class UserRoleAssignment {
     @Column(nullable = false)
     private UserRoleStatus status = UserRoleStatus.PENDING;
 
+    @Column(columnDefinition = "TEXT")
+    private String comment;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
