@@ -49,5 +49,17 @@ public class GlobalExceptionHandler {
         return new ErrorResponse(ex.getMessage());
     }
 
+    @ExceptionHandler(com.mutamar.submission.exception.ConflictOfInterestException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleSubmissionCoi(com.mutamar.submission.exception.ConflictOfInterestException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    @ExceptionHandler(com.mutamar.review.exception.ConflictOfInterestException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleReviewCoi(com.mutamar.review.exception.ConflictOfInterestException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
     public record ErrorResponse(String message) {}
 }

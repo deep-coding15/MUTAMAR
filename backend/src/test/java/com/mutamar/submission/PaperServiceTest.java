@@ -1,16 +1,20 @@
 package com.mutamar.submission;
 
 import com.mutamar.common.exception.ValidationException;
+import com.mutamar.conference.Conference;
+import com.mutamar.conference.Organisation;
 import com.mutamar.conference.SubTheme;
 import com.mutamar.conference.SubThemeRepository;
 import com.mutamar.conference.Track;
 import com.mutamar.conference.TrackRepository;
 import com.mutamar.conference.TrackService;
+import com.mutamar.identity.AuthorizationService;
 import com.mutamar.identity.User;
 import com.mutamar.identity.UserRepository;
 import com.mutamar.submission.dto.AuthorInput;
 import com.mutamar.submission.dto.SubmitPaperRequest;
 import com.mutamar.submission.exception.CfpClosedException;
+import com.mutamar.submission.exception.ConflictOfInterestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,9 +38,13 @@ class PaperServiceTest {
     @Mock private TrackRepository trackRepository;
     @Mock private SubThemeRepository subThemeRepository;
     @Mock private UserRepository userRepository;
+    @Mock private AuthorizationService authorizationService;
 
     @InjectMocks
     private PaperService paperService;
+
+    private static final Long TRACK_ID = 10L;
+    private static final Long CONF_ID  = 5L;
 
     private Track track;
     private SubTheme subThemeA;
@@ -57,8 +65,16 @@ class PaperServiceTest {
         foreignSubTheme.setId(99L);
         foreignSubTheme.setName("Other Track SubTheme");
 
+        Organisation org = new Organisation();
+        org.setId(3L);
+
+        Conference conference = new Conference();
+        conference.setId(CONF_ID);
+        conference.setOrganisation(org);
+
         track = new Track();
-        track.setId(10L);
+        track.setId(TRACK_ID);
+        track.setConference(conference);
         List<SubTheme> trackSubThemes = new ArrayList<>();
         trackSubThemes.add(subThemeA);
         trackSubThemes.add(subThemeB);
@@ -121,6 +137,55 @@ class PaperServiceTest {
                     && first.getUser().getId().equals(42L)
                     && second.getUser() == null;
         }));
+    }
+
+    @Test
+    void submit_shouldFail_whenAuthorIsOrganiserOfConference() {
+        User organiser = new User();
+        organiser.setId(7L);
+        organiser.setEmail("organiser@test.com");
+
+        when(trackService.isCfpOpen(TRACK_ID)).thenReturn(true);
+        when(trackRepository.findById(TRACK_ID)).thenReturn(Optional.of(track));
+        when(userRepository.findByEmail("organiser@test.com")).thenReturn(Optional.of(organiser));
+        when(authorizationService.isConferenceOrganiserOrChair(7L, CONF_ID)).thenReturn(true);
+
+        SubmitPaperRequest request = buildRequest("organiser@test.com", List.of(1L));
+
+        assertThatThrownBy(() -> paperService.submit("organiser@test.com", TRACK_ID, request))
+                .isInstanceOf(ConflictOfInterestException.class)
+                .hasMessageContaining("organiser or chair");
+
+        verify(paperRepository, never()).save(any());
+    }
+
+    @Test
+    void submit_shouldSucceed_whenCoAuthorWithoutAccountIsOrganiser() {
+        User correspondent = new User();
+        correspondent.setId(8L);
+        correspondent.setEmail("author@test.com");
+
+        when(trackService.isCfpOpen(TRACK_ID)).thenReturn(true);
+        when(trackRepository.findById(TRACK_ID)).thenReturn(Optional.of(track));
+        when(subThemeRepository.findAllById(List.of(1L))).thenReturn(List.of(subThemeA));
+        when(userRepository.findByEmail("author@test.com")).thenReturn(Optional.of(correspondent));
+        when(userRepository.findByEmail("ghost-organiser@test.com")).thenReturn(Optional.empty());
+        when(authorizationService.isConferenceOrganiserOrChair(8L, CONF_ID)).thenReturn(false);
+        when(paperRepository.save(any(Paper.class))).thenAnswer(inv -> {
+            Paper p = inv.getArgument(0);
+            p.setId(200L);
+            return p;
+        });
+
+        SubmitPaperRequest request = buildRequest("author@test.com", List.of(1L));
+        AuthorInput ghostOrganiser = new AuthorInput();
+        ghostOrganiser.setName("Ghost Organiser");
+        ghostOrganiser.setEmail("ghost-organiser@test.com");
+        request.getAuthors().add(ghostOrganiser);
+
+        paperService.submit("author@test.com", TRACK_ID, request);
+
+        verify(paperRepository).save(any());
     }
 
     private SubmitPaperRequest buildRequest(String authorEmail, List<Long> subThemeIds) {

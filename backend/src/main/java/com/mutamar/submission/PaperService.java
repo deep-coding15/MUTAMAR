@@ -8,11 +8,13 @@ import com.mutamar.conference.SubThemeRepository;
 import com.mutamar.conference.Track;
 import com.mutamar.conference.TrackRepository;
 import com.mutamar.conference.TrackService;
+import com.mutamar.identity.AuthorizationService;
 import com.mutamar.identity.UserRepository;
 import com.mutamar.submission.dto.AuthorInput;
 import com.mutamar.submission.dto.PaperResponse;
 import com.mutamar.submission.dto.SubmitPaperRequest;
 import com.mutamar.submission.exception.CfpClosedException;
+import com.mutamar.submission.exception.ConflictOfInterestException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,7 @@ public class PaperService {
     private final TrackRepository trackRepository;
     private final SubThemeRepository subThemeRepository;
     private final UserRepository userRepository;
+    private final AuthorizationService authorizationService;
 
     @Transactional
     public PaperResponse submit(String currentUserEmail, Long trackId, SubmitPaperRequest request) {
@@ -45,6 +48,17 @@ public class PaperService {
 
         Track track = trackRepository.findById(trackId)
                 .orElseThrow(() -> new ResourceNotFoundException("Track not found: " + trackId));
+
+        Long conferenceId = track.getConference().getId();
+        for (AuthorInput input : request.getAuthors()) {
+            // Co-authors without an account cannot be verified for COI — we skip them
+            userRepository.findByEmail(input.getEmail()).ifPresent(user -> {
+                if (authorizationService.isConferenceOrganiserOrChair(user.getId(), conferenceId)) {
+                    throw new ConflictOfInterestException(
+                            "Author '" + input.getEmail() + "' is organiser or chair of this conference and cannot submit a paper");
+                }
+            });
+        }
 
         Set<Long> trackSubThemeIds = track.getSubThemes().stream()
                 .map(SubTheme::getId)

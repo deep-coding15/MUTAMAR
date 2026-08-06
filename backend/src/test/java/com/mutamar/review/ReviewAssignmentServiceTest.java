@@ -3,6 +3,7 @@ package com.mutamar.review;
 import com.mutamar.common.exception.ForbiddenException;
 import com.mutamar.common.exception.ValidationException;
 import com.mutamar.conference.Conference;
+import com.mutamar.review.exception.ConflictOfInterestException;
 import com.mutamar.conference.Track;
 import com.mutamar.identity.*;
 import com.mutamar.submission.Paper;
@@ -101,6 +102,21 @@ class ReviewAssignmentServiceTest {
                 reviewAssignmentService.assignReviewer(ORGANISER_ID, PAPER_ID, REVIEWER_ID, Role.META_REVIEWER))
                 .isInstanceOf(ValidationException.class)
                 .hasMessageContaining("no META_REVIEWER assignment for this track");
+
+        verify(reviewAssignmentRepository, never()).save(any());
+    }
+
+    @Test
+    void assignReviewer_shouldFail_whenReviewerIsChairOfConference() {
+        when(paperRepository.findById(PAPER_ID)).thenReturn(Optional.of(paper));
+        when(authorizationService.hasActiveRole(
+                ORGANISER_ID, Role.ORGANISER, ScopeType.ORGANISATION, ORG_ID)).thenReturn(true);
+        when(authorizationService.isConferenceOrganiserOrChair(REVIEWER_ID, CONF_ID)).thenReturn(true);
+
+        assertThatThrownBy(() ->
+                reviewAssignmentService.assignReviewer(ORGANISER_ID, PAPER_ID, REVIEWER_ID, Role.REVIEWER))
+                .isInstanceOf(ConflictOfInterestException.class)
+                .hasMessageContaining("organiser or chair");
 
         verify(reviewAssignmentRepository, never()).save(any());
     }

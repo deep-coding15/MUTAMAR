@@ -5,6 +5,7 @@ import com.mutamar.common.exception.ResourceNotFoundException;
 import com.mutamar.common.exception.ValidationException;
 import com.mutamar.identity.*;
 import com.mutamar.review.dto.ReviewAssignmentResponse;
+import com.mutamar.review.exception.ConflictOfInterestException;
 import com.mutamar.submission.Paper;
 import com.mutamar.submission.PaperRepository;
 import com.mutamar.submission.PaperStatus;
@@ -52,6 +53,11 @@ public class ReviewAssignmentService {
 
         if (!isOrganiser && !isChair) {
             throw new ForbiddenException("Must be ORGANISER or CHAIR_CONFERENCE to assign a reviewer");
+        }
+
+        if (authorizationService.isConferenceOrganiserOrChair(reviewerId, confId)) {
+            throw new ConflictOfInterestException(
+                    "Reviewer is organiser or chair of this conference and cannot evaluate its papers");
         }
 
         validateReviewerInPool(reviewerId, role, trackId);
