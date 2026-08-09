@@ -10,4 +10,6 @@ public interface ReviewAssignmentRepository extends JpaRepository<ReviewAssignme
     Optional<ReviewAssignment> findByPaperIdAndReviewerId(Long paperId, Long reviewerId);
 
     List<ReviewAssignment> findByReviewerId(Long reviewerId);
+
+    List<ReviewAssignment> findByPaperTrackIdAndStatus(Long trackId, AssignmentStatus status);
 }

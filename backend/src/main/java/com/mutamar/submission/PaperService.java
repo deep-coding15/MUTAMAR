@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -50,12 +51,27 @@ public class PaperService {
                 .orElseThrow(() -> new ResourceNotFoundException("Track not found: " + trackId));
 
         Long conferenceId = track.getConference().getId();
-        for (AuthorInput input : request.getAuthors()) {
-            // Co-authors without an account cannot be verified for COI — we skip them
-            userRepository.findByEmail(input.getEmail()).ifPresent(user -> {
-                if (authorizationService.isConferenceOrganiserOrChair(user.getId(), conferenceId)) {
+
+        // Resolve corresponding author: first explicitly marked, or first in list by default
+        AuthorInput correspondantInput = request.getAuthors().stream()
+                .filter(a -> Boolean.TRUE.equals(a.getIsCorrespondant()))
+                .findFirst()
+                .orElse(request.getAuthors().get(0));
+
+        // COI check 1: the authenticated user submitting the paper
+        userRepository.findByEmail(currentUserEmail).ifPresent(submitter -> {
+            if (authorizationService.isConferenceOrganiserOrChair(submitter.getId(), conferenceId)) {
+                throw new ConflictOfInterestException(
+                        "You are organiser or chair of this conference and cannot submit a paper");
+            }
+        });
+
+        // COI check 2: the corresponding author, only if different from the submitter
+        if (!correspondantInput.getEmail().equalsIgnoreCase(currentUserEmail)) {
+            userRepository.findByEmail(correspondantInput.getEmail()).ifPresent(correspondant -> {
+                if (authorizationService.isConferenceOrganiserOrChair(correspondant.getId(), conferenceId)) {
                     throw new ConflictOfInterestException(
-                            "Author '" + input.getEmail() + "' is organiser or chair of this conference and cannot submit a paper");
+                            "The corresponding author is organiser or chair of this conference and cannot be listed as corresponding author");
                 }
             });
         }
@@ -81,6 +97,7 @@ public class PaperService {
         paper.setAbstractText(request.getAbstractText());
         paper.setTrack(track);
         paper.setStatus(PaperStatus.SUBMITTED);
+        paper.setSubmittedAt(LocalDateTime.now());
         paper.setSubThemes(subThemes);
 
         List<AuthorInput> authorInputs = request.getAuthors();

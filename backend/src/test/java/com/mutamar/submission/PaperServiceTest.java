@@ -140,7 +140,7 @@ class PaperServiceTest {
     }
 
     @Test
-    void submit_shouldFail_whenAuthorIsOrganiserOfConference() {
+    void submit_shouldFail_whenSubmittingUserIsOrganiserOfConference() {
         User organiser = new User();
         organiser.setId(7L);
         organiser.setEmail("organiser@test.com");
@@ -154,13 +154,47 @@ class PaperServiceTest {
 
         assertThatThrownBy(() -> paperService.submit("organiser@test.com", TRACK_ID, request))
                 .isInstanceOf(ConflictOfInterestException.class)
-                .hasMessageContaining("organiser or chair");
+                .hasMessageContaining("You are organiser or chair");
 
         verify(paperRepository, never()).save(any());
     }
 
     @Test
-    void submit_shouldSucceed_whenCoAuthorWithoutAccountIsOrganiser() {
+    void submit_shouldFail_whenCorrespondingAuthorIsChairOfConference() {
+        User chair = new User();
+        chair.setId(9L);
+        chair.setEmail("chair@test.com");
+
+        when(trackService.isCfpOpen(TRACK_ID)).thenReturn(true);
+        when(trackRepository.findById(TRACK_ID)).thenReturn(Optional.of(track));
+        when(userRepository.findByEmail("submitter@test.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("chair@test.com")).thenReturn(Optional.of(chair));
+        when(authorizationService.isConferenceOrganiserOrChair(9L, CONF_ID)).thenReturn(true);
+
+        AuthorInput submitterInput = new AuthorInput();
+        submitterInput.setName("Submitter");
+        submitterInput.setEmail("submitter@test.com");
+
+        AuthorInput chairInput = new AuthorInput();
+        chairInput.setName("Chair");
+        chairInput.setEmail("chair@test.com");
+        chairInput.setIsCorrespondant(true);
+
+        SubmitPaperRequest request = new SubmitPaperRequest();
+        request.setTitle("Test Paper");
+        request.setAbstractText("An abstract");
+        request.setAuthors(new ArrayList<>(List.of(submitterInput, chairInput)));
+        request.setSubThemeIds(List.of(1L));
+
+        assertThatThrownBy(() -> paperService.submit("submitter@test.com", TRACK_ID, request))
+                .isInstanceOf(ConflictOfInterestException.class)
+                .hasMessageContaining("corresponding author is organiser or chair");
+
+        verify(paperRepository, never()).save(any());
+    }
+
+    @Test
+    void submit_shouldSucceed_whenNonCorrespondingCoAuthorIsOrganiser() {
         User correspondent = new User();
         correspondent.setId(8L);
         correspondent.setEmail("author@test.com");
@@ -169,7 +203,6 @@ class PaperServiceTest {
         when(trackRepository.findById(TRACK_ID)).thenReturn(Optional.of(track));
         when(subThemeRepository.findAllById(List.of(1L))).thenReturn(List.of(subThemeA));
         when(userRepository.findByEmail("author@test.com")).thenReturn(Optional.of(correspondent));
-        when(userRepository.findByEmail("ghost-organiser@test.com")).thenReturn(Optional.empty());
         when(authorizationService.isConferenceOrganiserOrChair(8L, CONF_ID)).thenReturn(false);
         when(paperRepository.save(any(Paper.class))).thenAnswer(inv -> {
             Paper p = inv.getArgument(0);
@@ -178,14 +211,52 @@ class PaperServiceTest {
         });
 
         SubmitPaperRequest request = buildRequest("author@test.com", List.of(1L));
-        AuthorInput ghostOrganiser = new AuthorInput();
-        ghostOrganiser.setName("Ghost Organiser");
-        ghostOrganiser.setEmail("ghost-organiser@test.com");
-        request.getAuthors().add(ghostOrganiser);
+        AuthorInput coOrganiser = new AuthorInput();
+        coOrganiser.setName("Co-Organiser");
+        coOrganiser.setEmail("coorganiser@test.com");
+        request.getAuthors().add(coOrganiser);
 
         paperService.submit("author@test.com", TRACK_ID, request);
 
         verify(paperRepository).save(any());
+    }
+
+    @Test
+    void submit_shouldDefaultToFirstAuthor_whenNoCorrespondantExplicit() {
+        User firstAuthorUser = new User();
+        firstAuthorUser.setId(10L);
+        firstAuthorUser.setEmail("first@test.com");
+
+        when(trackService.isCfpOpen(TRACK_ID)).thenReturn(true);
+        when(trackRepository.findById(TRACK_ID)).thenReturn(Optional.of(track));
+        when(subThemeRepository.findAllById(List.of(1L))).thenReturn(List.of(subThemeA));
+        when(userRepository.findByEmail("first@test.com")).thenReturn(Optional.of(firstAuthorUser));
+        when(authorizationService.isConferenceOrganiserOrChair(10L, CONF_ID)).thenReturn(false);
+        when(paperRepository.save(any(Paper.class))).thenAnswer(inv -> {
+            Paper p = inv.getArgument(0);
+            p.setId(50L);
+            return p;
+        });
+
+        AuthorInput first = new AuthorInput();
+        first.setName("First Author");
+        first.setEmail("first@test.com");
+
+        AuthorInput second = new AuthorInput();
+        second.setName("Second Author");
+        second.setEmail("second@test.com");
+
+        SubmitPaperRequest request = new SubmitPaperRequest();
+        request.setTitle("Default Correspondant Test");
+        request.setAbstractText("Abstract");
+        request.setAuthors(new ArrayList<>(List.of(first, second)));
+        request.setSubThemeIds(List.of(1L));
+
+        paperService.submit("first@test.com", TRACK_ID, request);
+
+        verify(paperRepository).save(argThat(paper ->
+                paper.getAuthors().get(0).isCorrespondant()
+                        && !paper.getAuthors().get(1).isCorrespondant()));
     }
 
     private SubmitPaperRequest buildRequest(String authorEmail, List<Long> subThemeIds) {
