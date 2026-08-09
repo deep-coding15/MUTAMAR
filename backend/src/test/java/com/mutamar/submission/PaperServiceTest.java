@@ -9,9 +9,14 @@ import com.mutamar.conference.Track;
 import com.mutamar.conference.TrackRepository;
 import com.mutamar.conference.TrackService;
 import com.mutamar.identity.AuthorizationService;
+import com.mutamar.identity.Role;
+import com.mutamar.identity.ScopeType;
 import com.mutamar.identity.User;
 import com.mutamar.identity.UserRepository;
+import com.mutamar.review.AssignmentStatus;
+import com.mutamar.review.ReviewAssignmentRepository;
 import com.mutamar.submission.dto.AuthorInput;
+import com.mutamar.submission.dto.PaperResponse;
 import com.mutamar.submission.dto.SubmitPaperRequest;
 import com.mutamar.submission.exception.CfpClosedException;
 import com.mutamar.submission.exception.ConflictOfInterestException;
@@ -26,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -39,6 +45,8 @@ class PaperServiceTest {
     @Mock private SubThemeRepository subThemeRepository;
     @Mock private UserRepository userRepository;
     @Mock private AuthorizationService authorizationService;
+    @Mock private ReviewAssignmentRepository reviewAssignmentRepository;
+    @Mock private NotificationService notificationService;
 
     @InjectMocks
     private PaperService paperService;
@@ -257,6 +265,97 @@ class PaperServiceTest {
         verify(paperRepository).save(argThat(paper ->
                 paper.getAuthors().get(0).isCorrespondant()
                         && !paper.getAuthors().get(1).isCorrespondant()));
+    }
+
+    // --- RF-12 / RF-13: decide ---
+
+    @Test
+    void decide_shouldFail_whenDeciderIsAuthorOfPaper() {
+        Long deciderId = 20L;
+        User decider = new User();
+        decider.setId(deciderId);
+
+        PaperAuthor author = new PaperAuthor();
+        author.setUser(decider);
+
+        Paper paper = buildPaperForDecide(deciderId);
+        paper.getAuthors().add(author);
+
+        when(paperRepository.findById(paper.getId())).thenReturn(Optional.of(paper));
+        when(authorizationService.hasActiveRole(deciderId, Role.ORGANISER, ScopeType.ORGANISATION, 3L))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> paperService.decide(deciderId, paper.getId(), PaperStatus.ACCEPTED, null))
+                .isInstanceOf(ConflictOfInterestException.class)
+                .hasMessageContaining("author of this paper");
+
+        verify(paperRepository, never()).save(any());
+        verify(notificationService, never()).notifyPaperDecision(any());
+    }
+
+    @Test
+    void decide_shouldFail_whenNoReviewSubmittedYet() {
+        Long deciderId = 21L;
+        Paper paper = buildPaperForDecide(deciderId);
+
+        when(paperRepository.findById(paper.getId())).thenReturn(Optional.of(paper));
+        when(authorizationService.hasActiveRole(deciderId, Role.ORGANISER, ScopeType.ORGANISATION, 3L))
+                .thenReturn(true);
+        when(reviewAssignmentRepository.existsByPaperIdAndStatus(paper.getId(), AssignmentStatus.SUBMITTED))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> paperService.decide(deciderId, paper.getId(), PaperStatus.ACCEPTED, null))
+                .isInstanceOf(ValidationException.class)
+                .hasMessageContaining("At least one review");
+
+        verify(paperRepository, never()).save(any());
+        verify(notificationService, never()).notifyPaperDecision(any());
+    }
+
+    @Test
+    void decide_shouldSucceed_andCallNotificationService() {
+        Long deciderId = 22L;
+        Paper paper = buildPaperForDecide(deciderId);
+
+        PaperAuthor correspondant = new PaperAuthor();
+        correspondant.setName("Author");
+        correspondant.setEmail("author@example.com");
+        correspondant.setCorrespondant(true);
+        paper.getAuthors().add(correspondant);
+
+        when(paperRepository.findById(paper.getId())).thenReturn(Optional.of(paper));
+        when(authorizationService.hasActiveRole(deciderId, Role.ORGANISER, ScopeType.ORGANISATION, 3L))
+                .thenReturn(true);
+        when(reviewAssignmentRepository.existsByPaperIdAndStatus(paper.getId(), AssignmentStatus.SUBMITTED))
+                .thenReturn(true);
+        when(paperRepository.save(any(Paper.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PaperResponse response = paperService.decide(deciderId, paper.getId(), PaperStatus.ACCEPTED, "Well done");
+
+        assertThat(response.getStatus()).isEqualTo(PaperStatus.ACCEPTED);
+        assertThat(response.getDecisionMessage()).isEqualTo("Well done");
+        verify(notificationService).notifyPaperDecision(any(Paper.class));
+    }
+
+    private Paper buildPaperForDecide(Long deciderId) {
+        Organisation org = new Organisation();
+        org.setId(3L);
+
+        Conference conference = new Conference();
+        conference.setId(CONF_ID);
+        conference.setOrganisation(org);
+
+        Track t = new Track();
+        t.setId(TRACK_ID);
+        t.setConference(conference);
+
+        Paper paper = new Paper();
+        paper.setId(77L);
+        paper.setTitle("Decision Test Paper");
+        paper.setAbstractText("Abstract");
+        paper.setTrack(t);
+        paper.setStatus(PaperStatus.UNDER_REVIEW);
+        return paper;
     }
 
     private SubmitPaperRequest buildRequest(String authorEmail, List<Long> subThemeIds) {

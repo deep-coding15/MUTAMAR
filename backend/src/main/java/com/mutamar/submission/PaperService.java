@@ -9,7 +9,11 @@ import com.mutamar.conference.Track;
 import com.mutamar.conference.TrackRepository;
 import com.mutamar.conference.TrackService;
 import com.mutamar.identity.AuthorizationService;
+import com.mutamar.identity.Role;
+import com.mutamar.identity.ScopeType;
 import com.mutamar.identity.UserRepository;
+import com.mutamar.review.AssignmentStatus;
+import com.mutamar.review.ReviewAssignmentRepository;
 import com.mutamar.submission.dto.AuthorInput;
 import com.mutamar.submission.dto.PaperResponse;
 import com.mutamar.submission.dto.SubmitPaperRequest;
@@ -34,6 +38,8 @@ public class PaperService {
     private final SubThemeRepository subThemeRepository;
     private final UserRepository userRepository;
     private final AuthorizationService authorizationService;
+    private final ReviewAssignmentRepository reviewAssignmentRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public PaperResponse submit(String currentUserEmail, Long trackId, SubmitPaperRequest request) {
@@ -123,6 +129,46 @@ public class PaperService {
         }
 
         Paper saved = paperRepository.save(paper);
+        return PaperResponse.from(saved);
+    }
+
+    @Transactional
+    public PaperResponse decide(Long currentUserId, Long paperId, PaperStatus decision, String message) {
+        if (decision != PaperStatus.ACCEPTED && decision != PaperStatus.REJECTED) {
+            throw new ValidationException("Decision must be ACCEPTED or REJECTED");
+        }
+
+        Paper paper = paperRepository.findById(paperId)
+                .orElseThrow(() -> new ResourceNotFoundException("Paper not found: " + paperId));
+
+        Long confId = paper.getTrack().getConference().getId();
+        Long orgId = paper.getTrack().getConference().getOrganisation().getId();
+
+        boolean isOrganiser = authorizationService.hasActiveRole(
+                currentUserId, Role.ORGANISER, ScopeType.ORGANISATION, orgId);
+        boolean isChair = authorizationService.hasActiveRole(
+                currentUserId, Role.CHAIR_CONFERENCE, ScopeType.CONFERENCE, confId);
+        if (!isOrganiser && !isChair) {
+            throw new ForbiddenException("Must be ORGANISER or CHAIR_CONFERENCE to make a decision");
+        }
+
+        boolean isAuthor = paper.getAuthors().stream()
+                .anyMatch(a -> a.getUser() != null && currentUserId.equals(a.getUser().getId()));
+        if (isAuthor) {
+            throw new ConflictOfInterestException(
+                    "You are an author of this paper and cannot make a decision on it");
+        }
+
+        if (!reviewAssignmentRepository.existsByPaperIdAndStatus(paperId, AssignmentStatus.SUBMITTED)) {
+            throw new ValidationException(
+                    "At least one review must be submitted before making a decision");
+        }
+
+        paper.setStatus(decision);
+        paper.setDecisionMessage(message);
+        Paper saved = paperRepository.save(paper);
+
+        notificationService.notifyPaperDecision(saved);
         return PaperResponse.from(saved);
     }
 }

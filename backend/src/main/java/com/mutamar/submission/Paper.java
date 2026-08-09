@@ -33,6 +33,9 @@ public class Paper {
     @Column(nullable = false)
     private LocalDateTime submittedAt;
 
+    @Column(columnDefinition = "TEXT")
+    private String decisionMessage;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private PaperStatus status = PaperStatus.SUBMITTED;

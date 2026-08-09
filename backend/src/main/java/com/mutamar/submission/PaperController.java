@@ -2,6 +2,7 @@ package com.mutamar.submission;
 
 import com.mutamar.identity.User;
 import com.mutamar.identity.UserService;
+import com.mutamar.submission.dto.DecidePaperRequest;
 import com.mutamar.submission.dto.PaperResponse;
 import com.mutamar.submission.dto.SubmitPaperRequest;
 import jakarta.validation.Valid;
@@ -25,5 +26,13 @@ public class PaperController {
                                 @Valid @RequestBody SubmitPaperRequest request) {
         User current = userService.getByEmail(userDetails.getUsername());
         return paperService.submit(current.getEmail(), trackId, request);
+    }
+
+    @PostMapping("/api/papers/{paperId}/decision")
+    public PaperResponse decide(@AuthenticationPrincipal UserDetails userDetails,
+                                @PathVariable Long paperId,
+                                @RequestBody DecidePaperRequest request) {
+        User current = userService.getByEmail(userDetails.getUsername());
+        return paperService.decide(current.getId(), paperId, request.getDecision(), request.getMessage());
     }
 }
