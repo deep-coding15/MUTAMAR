@@ -7,7 +7,7 @@ import com.mutamar.conference.Track;
 import com.mutamar.conference.TrackRepository;
 import com.mutamar.identity.*;
 import com.mutamar.review.dto.ReviewAssignmentResponse;
-import com.mutamar.review.exception.ConflictOfInterestException;
+import com.mutamar.common.exception.ConflictOfInterestException;
 import com.mutamar.submission.Paper;
 import com.mutamar.submission.PaperAuthor;
 import com.mutamar.submission.PaperAuthorRepository;

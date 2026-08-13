@@ -1,4 +1,4 @@
-package com.mutamar.review.exception;
+package com.mutamar.common.exception;
 
 public class ConflictOfInterestException extends RuntimeException {
 

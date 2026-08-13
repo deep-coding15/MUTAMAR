@@ -1,4 +1,4 @@
-package com.mutamar.submission.exception;
+package com.mutamar.conference.exception;
 
 public class CfpClosedException extends RuntimeException {
 

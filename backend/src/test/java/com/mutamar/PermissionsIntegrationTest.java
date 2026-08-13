@@ -1,5 +1,6 @@
 package com.mutamar;
 
+import com.mutamar.common.exception.ConflictOfInterestException;
 import com.mutamar.common.exception.ForbiddenException;
 import com.mutamar.conference.*;
 import com.mutamar.conference.dto.CreateConferenceRequest;
@@ -142,7 +143,7 @@ class PermissionsIntegrationTest {
         request.setSubThemeIds(new ArrayList<>());
 
         assertThatThrownBy(() -> paperService.submit("organiser@test.com", TRACK_ID, request))
-                .isInstanceOf(com.mutamar.submission.exception.ConflictOfInterestException.class)
+                .isInstanceOf(ConflictOfInterestException.class)
                 .hasMessageContaining("organiser or chair");
     }
 
@@ -175,7 +176,7 @@ class PermissionsIntegrationTest {
                 .thenReturn(true);
 
         assertThatThrownBy(() -> paperService.decide(USER_ID, PAPER_ID, PaperStatus.ACCEPTED, null))
-                .isInstanceOf(com.mutamar.submission.exception.ConflictOfInterestException.class)
+                .isInstanceOf(ConflictOfInterestException.class)
                 .hasMessageContaining("author of this paper");
     }
 
@@ -203,7 +204,7 @@ class PermissionsIntegrationTest {
 
         assertThatThrownBy(() ->
                 reviewAssignmentService.assignReviewer(USER_ID, PAPER_ID, REVIEWER_ID, Role.REVIEWER))
-                .isInstanceOf(com.mutamar.review.exception.ConflictOfInterestException.class)
+                .isInstanceOf(ConflictOfInterestException.class)
                 .hasMessageContaining("organiser or chair");
     }
 }

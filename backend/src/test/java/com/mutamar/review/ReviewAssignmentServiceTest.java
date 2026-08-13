@@ -4,7 +4,7 @@ import com.mutamar.common.exception.ForbiddenException;
 import com.mutamar.common.exception.ValidationException;
 import com.mutamar.conference.Conference;
 import com.mutamar.conference.TrackRepository;
-import com.mutamar.review.exception.ConflictOfInterestException;
+import com.mutamar.common.exception.ConflictOfInterestException;
 import com.mutamar.conference.Track;
 import com.mutamar.identity.*;
 import com.mutamar.submission.Paper;
