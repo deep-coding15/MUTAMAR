@@ -1,5 +1,6 @@
 package com.mutamar.conference.dto;
 
+import com.mutamar.conference.BlindMode;
 import com.mutamar.conference.Track;
 import lombok.Getter;
 
@@ -19,10 +20,12 @@ public class TrackResponse {
     private final Long conferenceId;
     private final LocalDateTime cfpOpenDate;
     private final LocalDateTime cfpCloseDate;
+    private final BlindMode blindMode;
 
     private TrackResponse(Long id, String name, LocalDate dateDebut, LocalDate dateFin,
                           LocalTime heureDebut, LocalTime heureFin, Long conferenceId,
-                          LocalDateTime cfpOpenDate, LocalDateTime cfpCloseDate) {
+                          LocalDateTime cfpOpenDate, LocalDateTime cfpCloseDate,
+                          BlindMode blindMode) {
         this.id = id;
         this.name = name;
         this.dateDebut = dateDebut;
@@ -32,6 +35,7 @@ public class TrackResponse {
         this.conferenceId = conferenceId;
         this.cfpOpenDate = cfpOpenDate;
         this.cfpCloseDate = cfpCloseDate;
+        this.blindMode = blindMode;
     }
 
     public static TrackResponse from(Track t) {
@@ -40,7 +44,8 @@ public class TrackResponse {
                 t.getDateDebut(), t.getDateFin(),
                 t.getHeureDebut(), t.getHeureFin(),
                 t.getConference().getId(),
-                t.getCfpOpenDate(), t.getCfpCloseDate()
+                t.getCfpOpenDate(), t.getCfpCloseDate(),
+                t.getBlindMode()
         );
     }
 }

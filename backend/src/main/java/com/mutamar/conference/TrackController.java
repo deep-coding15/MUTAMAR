@@ -1,5 +1,6 @@
 package com.mutamar.conference;
 
+import com.mutamar.conference.dto.ConfigureBlindModeRequest;
 import com.mutamar.conference.dto.ConfigureCfpRequest;
 import com.mutamar.conference.dto.CreateTrackRequest;
 import com.mutamar.conference.dto.InviteReviewerRequest;
@@ -49,6 +50,14 @@ public class TrackController {
     @GetMapping("/api/tracks/{trackId}/cfp-status")
     public boolean cfpStatus(@PathVariable Long trackId) {
         return trackService.isCfpOpen(trackId);
+    }
+
+    @PutMapping("/api/tracks/{trackId}/blind-mode")
+    public TrackResponse configureBlindMode(@AuthenticationPrincipal UserDetails userDetails,
+                                            @PathVariable Long trackId,
+                                            @Valid @RequestBody ConfigureBlindModeRequest request) {
+        User current = userService.getByEmail(userDetails.getUsername());
+        return trackService.configureBlindMode(current.getId(), trackId, request.getMode());
     }
 
     @PostMapping("/api/tracks/{trackId}/reviewers")

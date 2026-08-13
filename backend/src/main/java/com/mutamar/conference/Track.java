@@ -31,6 +31,10 @@ public class Track {
     private LocalDateTime cfpOpenDate;
     private LocalDateTime cfpCloseDate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private BlindMode blindMode = BlindMode.SIMPLE;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "conference_id", nullable = false)
     private Conference conference;

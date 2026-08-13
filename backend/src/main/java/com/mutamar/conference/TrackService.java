@@ -84,6 +84,25 @@ public class TrackService {
         return TrackResponse.from(trackRepository.save(track));
     }
 
+    @Transactional
+    public TrackResponse configureBlindMode(Long currentUserId, Long trackId, BlindMode mode) {
+        Track track = trackRepository.findById(trackId)
+                .orElseThrow(() -> new ResourceNotFoundException("Track not found: " + trackId));
+
+        Conference conference = track.getConference();
+        Long confId = conference.getId();
+        Long orgId = conference.getOrganisation().getId();
+
+        boolean isOrganiser = authorizationService.hasActiveRole(currentUserId, Role.ORGANISER, ScopeType.ORGANISATION, orgId);
+        boolean isChair = authorizationService.hasActiveRole(currentUserId, Role.CHAIR_CONFERENCE, ScopeType.CONFERENCE, confId);
+        if (!isOrganiser && !isChair) {
+            throw new ForbiddenException("Must be ORGANISER or CHAIR_CONFERENCE to configure blind mode");
+        }
+
+        track.setBlindMode(mode);
+        return TrackResponse.from(trackRepository.save(track));
+    }
+
     @Transactional(readOnly = true)
     public boolean isCfpOpen(Long trackId) {
         Track track = trackRepository.findById(trackId)

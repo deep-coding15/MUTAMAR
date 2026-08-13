@@ -3,6 +3,7 @@ package com.mutamar.submission;
 import com.mutamar.common.exception.ForbiddenException;
 import com.mutamar.common.exception.ResourceNotFoundException;
 import com.mutamar.common.exception.ValidationException;
+import com.mutamar.conference.BlindMode;
 import com.mutamar.conference.SubTheme;
 import com.mutamar.conference.SubThemeRepository;
 import com.mutamar.conference.Track;
@@ -31,6 +32,13 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class PaperService {
+
+    private static final Set<AssignmentStatus> ACTIVE_REVIEWER_STATUSES = Set.of(
+            AssignmentStatus.INVITED,
+            AssignmentStatus.ASSIGNED,
+            AssignmentStatus.COI_FLAGGED,
+            AssignmentStatus.SUBMITTED
+    );
 
     private final PaperRepository paperRepository;
     private final TrackService trackService;
@@ -130,6 +138,29 @@ public class PaperService {
 
         Paper saved = paperRepository.save(paper);
         return PaperResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public PaperResponse getPaper(Long currentUserId, Long paperId) {
+        Paper paper = paperRepository.findById(paperId)
+                .orElseThrow(() -> new ResourceNotFoundException("Paper not found: " + paperId));
+
+        Long confId = paper.getTrack().getConference().getId();
+        Long orgId = paper.getTrack().getConference().getOrganisation().getId();
+
+        boolean isOrganiser = authorizationService.hasActiveRole(currentUserId, Role.ORGANISER, ScopeType.ORGANISATION, orgId);
+        boolean isChair = authorizationService.hasActiveRole(currentUserId, Role.CHAIR_CONFERENCE, ScopeType.CONFERENCE, confId);
+        boolean isAssignedReviewer = reviewAssignmentRepository
+                .existsByPaperIdAndReviewerIdAndStatusIn(paperId, currentUserId, ACTIVE_REVIEWER_STATUSES);
+
+        if (!isOrganiser && !isChair && !isAssignedReviewer) {
+            throw new ForbiddenException("Access denied to paper " + paperId);
+        }
+
+        boolean shouldAnonymize = paper.getTrack().getBlindMode() == BlindMode.DOUBLE
+                && !isOrganiser && !isChair;
+
+        return PaperResponse.from(paper, shouldAnonymize);
     }
 
     @Transactional

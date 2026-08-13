@@ -28,6 +28,13 @@ public class PaperController {
         return paperService.submit(current.getEmail(), trackId, request);
     }
 
+    @GetMapping("/api/papers/{paperId}")
+    public PaperResponse getPaper(@AuthenticationPrincipal UserDetails userDetails,
+                                  @PathVariable Long paperId) {
+        User current = userService.getByEmail(userDetails.getUsername());
+        return paperService.getPaper(current.getId(), paperId);
+    }
+
     @PostMapping("/api/papers/{paperId}/decision")
     public PaperResponse decide(@AuthenticationPrincipal UserDetails userDetails,
                                 @PathVariable Long paperId,
