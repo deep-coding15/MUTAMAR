@@ -1,5 +1,6 @@
 package com.mutamar.review;
 
+import com.mutamar.common.exception.ConflictException;
 import com.mutamar.common.exception.ForbiddenException;
 import com.mutamar.common.exception.ResourceNotFoundException;
 import com.mutamar.common.exception.ValidationException;
@@ -71,7 +72,7 @@ public class ReviewAssignmentService {
         validateReviewerInPool(reviewerId, role, trackId);
 
         if (reviewAssignmentRepository.findByPaperIdAndReviewerId(paperId, reviewerId).isPresent()) {
-            throw new ValidationException("A ReviewAssignment already exists for this paper and reviewer");
+            throw new ConflictException("A ReviewAssignment already exists for this paper and reviewer");
         }
 
         User reviewer = userService.getById(reviewerId);
@@ -94,6 +95,23 @@ public class ReviewAssignmentService {
             paperRepository.save(paper);
         }
 
+        return ReviewAssignmentResponse.from(reviewAssignmentRepository.save(assignment));
+    }
+
+    @Transactional
+    public ReviewAssignmentResponse acceptAssignment(Long currentUserId, Long assignmentId) {
+        ReviewAssignment assignment = reviewAssignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found: " + assignmentId));
+
+        if (!assignment.getReviewer().getId().equals(currentUserId)) {
+            throw new ForbiddenException("This assignment does not belong to you");
+        }
+
+        if (assignment.getStatus() != AssignmentStatus.INVITED) {
+            throw new ValidationException("Assignment must be INVITED to accept");
+        }
+
+        assignment.setStatus(AssignmentStatus.ASSIGNED);
         return ReviewAssignmentResponse.from(reviewAssignmentRepository.save(assignment));
     }
 

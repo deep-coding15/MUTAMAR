@@ -22,12 +22,12 @@ public class ConferenceService {
 
     @Transactional
     public ConferenceResponse create(Long creatorId, Long orgId, CreateConferenceRequest request) {
+        Organisation org = organisationRepository.findById(orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organisation not found: " + orgId));
+
         if (!authorizationService.hasActiveRole(creatorId, Role.ORGANISER, ScopeType.ORGANISATION, orgId)) {
             throw new ForbiddenException("Must be ORGANISER on organisation " + orgId + " to create a conference");
         }
-
-        Organisation org = organisationRepository.findById(orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("Organisation not found: " + orgId));
 
         Conference conference = new Conference();
         conference.setTitle(request.getTitle());

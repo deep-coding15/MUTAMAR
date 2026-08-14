@@ -117,15 +117,17 @@ INSERT INTO track_sub_themes (track_id, sub_theme_id) VALUES
 --  3 · Eve    → META_REVIEWER  / TRACK 1        / ACTIVE  (invitation acceptée)
 --  4 · Frank  → REVIEWER       / TRACK 1        / ACTIVE  (invitation acceptée)
 --  5 · Bob    → REVIEWER       / TRACK 2        / PENDING (invitation en attente)
+--  6 · Clara  → REVIEWER       / TRACK 1        / ACTIVE  (co-auteure paper 1, pour test COI)
 -- ============================================================
 INSERT INTO user_role_assignments (id, role, scope_type, scope_id, status, comment, user_id) VALUES
 (1, 'ORGANISER',     'ORGANISATION', 1, 'ACTIVE',  NULL, 1),
 (2, 'REVIEWER',      'TRACK',        1, 'ACTIVE',  NULL, 2),
 (3, 'META_REVIEWER', 'TRACK',        1, 'ACTIVE',  NULL, 4),
 (4, 'REVIEWER',      'TRACK',        1, 'ACTIVE',  NULL, 5),
-(5, 'REVIEWER',      'TRACK',        2, 'PENDING', NULL, 2);
+(5, 'REVIEWER',      'TRACK',        2, 'PENDING', NULL, 2),
+(6, 'REVIEWER',      'TRACK',        1, 'ACTIVE',  NULL, 3);
 
-SELECT setval('user_role_assignments_id_seq', 5);
+SELECT setval('user_role_assignments_id_seq', 6);
 
 -- ============================================================
 -- PAPERS (tous sur Track 1 sauf précision)

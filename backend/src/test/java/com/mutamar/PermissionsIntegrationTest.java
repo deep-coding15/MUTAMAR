@@ -99,6 +99,9 @@ class PermissionsIntegrationTest {
 
     @Test
     void userWithoutOrgRole_cannotCreateConference() {
+        Organisation org = new Organisation();
+        org.setId(ORG_ID);
+        when(organisationRepository.findById(ORG_ID)).thenReturn(Optional.of(org));
         when(authorizationService.hasActiveRole(USER_ID, Role.ORGANISER, ScopeType.ORGANISATION, ORG_ID))
                 .thenReturn(false);
 

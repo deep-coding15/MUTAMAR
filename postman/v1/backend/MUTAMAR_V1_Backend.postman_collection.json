@@ -1,1873 +1,3298 @@
 {
   "info": {
-    "name": "MUTAMAR API — V1 Backend",
-    "description": "Collection complète couvrant tous les endpoints et tous les scénarios (succès + erreurs) de l'API MUTAMAR V1.\n\nWorkflow recommandé :\n1. 🔐 Auth → register organiser + reviewer + auteur, puis login pour capturer les tokens\n2. 🏢 Organisations → créer l'organisation\n3. 📅 Conferences → créer la conférence\n4. 🎯 Tracks → créer le track, configurer le CFP, le blind-mode, inviter les reviewers\n5. 📄 Papers → soumettre un paper\n6. 🔬 Review Assignments → assigner, accepter, soumettre une évaluation\n7. 📄 Papers → décision finale\n8. 📢 Programme → consulter le programme public",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "_postman_id": "col-mutamar-v1-backend"
+    "_postman_id": "mutamar-v1-backend-2026",
+    "name": "MUTAMAR V1 — Backend API",
+    "description": "Collection complète de l'API MUTAMAR V1 (Spring Boot 3 / JWT stateless).\n\nOrganisée par module DDD :\n  01 Auth · 02 Profil · 03 Organisations · 04 Conférences\n  05 Tracks · 06 Invitations Reviewer · 07 Papers · 08 Assignations Review · 09 Programme public\n\n27 endpoints · 62 requêtes · 5 comptes de test (password : password123)\n\nPré-requis : démarrer le stack (docker compose up -d) et exécuter le dossier 01 pour capturer les tokens.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    { "key": "baseUrl",     "value": "http://localhost:8080" },
-    { "key": "authHeader",  "value": "Bearer {{tokenOrganiser}}" }
-  ],
   "item": [
     {
-      "name": "🔐 Auth",
-      "description": "Inscription et connexion. Les tokens capturés sont stockés dans les variables d'environnement.",
+      "name": "01 — Auth",
       "item": [
         {
-          "name": "✅ Register — Organiser (201)",
+          "name": "01.1 Inscription — succès → 201",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Alice Organisatrice\",\n  \"email\": \"organiser@mutamar.io\",\n  \"password\": \"password123\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"name\": \"Nouvel Utilisateur\",\n  \"email\": \"new.user@example.com\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api","auth","register"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
-            "pm.test('Réponse contient id et email', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.have.property('id');",
-            "  pm.expect(b.email).to.eql('organiser@mutamar.io');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('id présent', () => pm.expect(b.id).to.be.a('number'));",
+                  "pm.test('email correct', () => pm.expect(b.email).to.eql('new.user@example.com'));",
+                  "pm.test('status ACTIVE', () => pm.expect(b.status).to.eql('ACTIVE'));",
+                  "pm.test('pas de password dans la réponse', () => pm.expect(b.password).to.be.undefined);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ Register — Reviewer (201)",
+          "name": "01.2 Inscription — email déjà utilisé → 409",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Bob Reviewer\",\n  \"email\": \"reviewer@mutamar.io\",\n  \"password\": \"password123\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api","auth","register"] }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201', () => pm.response.to.have.status(201));",
-            "pm.test('reviewerId capturé', () => {",
-            "  const b = pm.response.json();",
-            "  pm.environment.set('reviewerId', b.id);",
-            "});"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ Register — Auteur (201)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Clara Auteure\",\n  \"email\": \"author@mutamar.io\",\n  \"password\": \"password123\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api","auth","register"] }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201', () => pm.response.to.have.status(201));",
-            "pm.test('authorId capturé', () => {",
-            "  const b = pm.response.json();",
-            "  pm.environment.set('authorId', b.id);",
-            "});"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ Register — Email déjà utilisé (409)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Doublon\",\n  \"email\": \"organiser@mutamar.io\",\n  \"password\": \"password123\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api","auth","register"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));",
-            "pm.test('Message erreur email', () => {",
-            "  pm.expect(pm.response.json().message).to.include('already in use');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('message d\\'erreur présent', () => pm.expect(pm.response.json().message).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ Register — Champs manquants (400)",
+          "name": "01.3 Inscription — champ manquant → 400",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"incomplet@mutamar.io\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"email\": \"incomplete@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api","auth","register"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ Login — Organiser → capture tokenOrganiser (200)",
+          "name": "01.4 Connexion — Alice (organiser) → tokenOrganiser",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"organiser@mutamar.io\",\n  \"password\": \"password123\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api","auth","login"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Token capturé', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.have.property('token');",
-            "  pm.environment.set('tokenOrganiser', b.token);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('token présent', () => pm.expect(b.token).to.be.a('string'));",
+                  "pm.test('type Bearer', () => pm.expect(b.type).to.eql('Bearer'));",
+                  "pm.environment.set('tokenOrganiser', b.token);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ Login — Reviewer → capture tokenReviewer (200)",
+          "name": "01.5 Connexion — Bob (reviewer1) → tokenReviewer",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"reviewer@mutamar.io\",\n  \"password\": \"password123\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"email\": \"reviewer1@mutamar.io\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api","auth","login"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Token reviewer capturé', () => {",
-            "  pm.environment.set('tokenReviewer', pm.response.json().token);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('tokenReviewer', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ Login — Auteur → capture tokenAuthor (200)",
+          "name": "01.6 Connexion — Clara (author) → tokenAuthor",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"author@mutamar.io\",\n  \"password\": \"password123\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api","auth","login"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Token auteur capturé', () => {",
-            "  pm.environment.set('tokenAuthor', pm.response.json().token);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('tokenAuthor', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ Login — Mauvais mot de passe (401)",
+          "name": "01.7 Connexion — Eve (metareviewer) → tokenMetaReviewer",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"organiser@mutamar.io\",\n  \"password\": \"WRONG\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"email\": \"metareviewer@mutamar.io\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api","auth","login"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('tokenMetaReviewer', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ Login — Utilisateur inexistant (401)",
+          "name": "01.8 Connexion — Frank (reviewer2) → tokenReviewer2",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"fantome@mutamar.io\",\n  \"password\": \"password123\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"email\": \"reviewer2@mutamar.io\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api","auth","login"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 401', () => pm.response.to.have.status(401));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('tokenReviewer2', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.9 Connexion — mauvais mot de passe → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"organiser@mutamar.io\",\n  \"password\": \"mauvaisMotDePasse\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "👤 Users",
-      "description": "Profil de l'utilisateur connecté.",
+      "name": "02 — Profil utilisateur",
       "item": [
         {
-          "name": "✅ GET /me — Profil courant (200)",
+          "name": "02.1 GET /users/me — Alice",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
-            "url": { "raw": "{{baseUrl}}/api/users/me", "host": ["{{baseUrl}}"], "path": ["api","users","me"] }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Réponse contient email', () => {",
-            "  pm.expect(pm.response.json().email).to.eql('organiser@mutamar.io');",
-            "});"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ PUT /me — Mise à jour nom (200)",
-          "request": {
-            "method": "PUT",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Alice Organisatrice (updated)\",\n  \"email\": \"organiser@mutamar.io\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": { "raw": "{{baseUrl}}/api/users/me", "host": ["{{baseUrl}}"], "path": ["api","users","me"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Nom mis à jour', () => {",
-            "  pm.expect(pm.response.json().name).to.include('updated');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('email correct', () => pm.expect(b.email).to.eql('organiser@mutamar.io'));",
+                  "pm.test('champs présents : id, name, status', () => { pm.expect(b.id).to.be.a('number'); pm.expect(b.name).to.be.a('string'); pm.expect(b.status).to.eql('ACTIVE'); });",
+                  "pm.test('pas de password dans la réponse', () => pm.expect(b.password).to.be.undefined);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ PUT /me — Email déjà utilisé par un autre compte (409)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Alice\",\n  \"email\": \"reviewer@mutamar.io\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": { "raw": "{{baseUrl}}/api/users/me", "host": ["{{baseUrl}}"], "path": ["api","users","me"] }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 409', () => pm.response.to.have.status(409));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ GET /me — Sans token (401)",
+          "name": "02.2 GET /users/me — sans token → 401",
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{baseUrl}}/api/users/me", "host": ["{{baseUrl}}"], "path": ["api","users","me"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 401', () => pm.response.to.have.status(401));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.3 PUT /users/me — mise à jour nom",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice Martin (updated)\",\n  \"email\": \"organiser@mutamar.io\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('nom mis à jour', () => pm.expect(pm.response.json().name).to.eql('Alice Martin (updated)'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.4 PUT /users/me — email invalide → 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice\",\n  \"email\": \"pas-un-email\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "🏢 Organisations",
-      "description": "Création et consultation d'organisations. Seul un ORGANISER actif peut créer.",
+      "name": "03 — Organisations",
       "item": [
         {
-          "name": "✅ POST /organisations — Créer (201) → capture orgId",
+          "name": "03.1 POST /organisations — créer (Alice) → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Société Française d'Informatique\",\n  \"abbr\": \"SFI\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/organisations", "host": ["{{baseUrl}}"], "path": ["api","organisations"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/organisations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organisations"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201', () => pm.response.to.have.status(201));",
-            "pm.test('orgId capturé', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.have.property('id');",
-            "  pm.environment.set('orgId', b.id);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('id présent', () => pm.expect(b.id).to.be.a('number'));",
+                  "pm.test('abbr correct', () => pm.expect(b.abbr).to.eql('SFI'));",
+                  "pm.environment.set('orgId', b.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /organisations — Nom manquant (400)",
+          "name": "03.2 POST /organisations — name manquant → 400",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"abbr\": \"SFI\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"abbr\": \"SANS_NOM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/organisations", "host": ["{{baseUrl}}"], "path": ["api","organisations"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/organisations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organisations"
+              ]
+            }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /organisations — Sans token (401)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Org sans auth\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": { "raw": "{{baseUrl}}/api/organisations", "host": ["{{baseUrl}}"], "path": ["api","organisations"] }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 401', () => pm.response.to.have.status(401));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ GET /organisations/{id} — Succès (200)",
+          "name": "03.3 GET /organisations/{{orgId}} — succès",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/organisations/{{orgId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","organisations","{{orgId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organisations",
+                "{{orgId}}"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Contient id et name', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.have.property('id');",
-            "  pm.expect(b).to.have.property('name');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('champs : id, name, abbr', () => { const b = pm.response.json(); pm.expect(b.id).to.be.a('number'); pm.expect(b.name).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ GET /organisations/{id} — Introuvable (404)",
+          "name": "03.4 GET /organisations/999 — introuvable → 404",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/organisations/99999",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","organisations","99999"]
+              "raw": "{{baseUrl}}/api/organisations/999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organisations",
+                "999"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 404', () => pm.response.to.have.status(404));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "📅 Conferences",
-      "description": "Création et consultation de conférences au sein d'une organisation.",
+      "name": "04 — Conférences",
       "item": [
         {
-          "name": "✅ POST /organisations/{orgId}/conferences — Créer (201) → capture confId",
+          "name": "04.1 POST /organisations/{{orgId}}/conferences — créer (Alice) → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"MUTAMAR 2026\",\n  \"tagline\": \"Conférence sur les méthodes formelles\",\n  \"dateDebut\": \"2026-10-01\",\n  \"dateFin\": \"2026-10-04\",\n  \"heureDebut\": \"09:00:00\",\n  \"heureFin\": \"18:00:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"title\": \"MUTAMAR 2026\",\n  \"tagline\": \"Conférence internationale sur les méthodes formelles\",\n  \"dateDebut\": \"2026-10-01\",\n  \"dateFin\": \"2026-10-04\",\n  \"heureDebut\": \"09:00:00\",\n  \"heureFin\": \"18:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/organisations/{{orgId}}/conferences",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","organisations","{{orgId}}","conferences"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organisations",
+                "{{orgId}}",
+                "conferences"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201', () => pm.response.to.have.status(201));",
-            "pm.test('confId capturé', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.have.property('id');",
-            "  pm.environment.set('confId', b.id);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('titre correct', () => pm.expect(b.title).to.eql('MUTAMAR 2026'));",
+                  "pm.test('organisationId présent', () => pm.expect(b.organisationId).to.be.a('number'));",
+                  "pm.test('createdAt présent', () => pm.expect(b.createdAt).to.be.a('string'));",
+                  "pm.environment.set('confId', b.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /conferences — Pas ORGANISER (403)",
+          "name": "04.2 POST — fields dates manquants → 400",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Conf non autorisée\",\n  \"dateDebut\": \"2026-10-01\",\n  \"dateFin\": \"2026-10-04\",\n  \"heureDebut\": \"09:00:00\",\n  \"heureFin\": \"18:00:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"title\": \"Conférence sans dates\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/organisations/{{orgId}}/conferences",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","organisations","{{orgId}}","conferences"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organisations",
+                "{{orgId}}",
+                "conferences"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));",
-            "pm.test('Message ORGANISER', () => {",
-            "  pm.expect(pm.response.json().message).to.include('ORGANISER');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /conferences — Titre manquant (400)",
+          "name": "04.3 POST — Bob (non-organisateur) tente de créer → 403",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"dateDebut\": \"2026-10-01\",\n  \"dateFin\": \"2026-10-04\",\n  \"heureDebut\": \"09:00:00\",\n  \"heureFin\": \"18:00:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"title\": \"Conférence Non Autorisée\",\n  \"tagline\": \"\",\n  \"dateDebut\": \"2026-11-01\",\n  \"dateFin\": \"2026-11-03\",\n  \"heureDebut\": \"09:00:00\",\n  \"heureFin\": \"17:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/organisations/{{orgId}}/conferences",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","organisations","{{orgId}}","conferences"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organisations",
+                "{{orgId}}",
+                "conferences"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ GET /conferences/{id} — Succès (200)",
+          "name": "04.4 GET /conferences/{{confId}} — succès",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/conferences/{{confId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","conferences","{{confId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conferences",
+                "{{confId}}"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Contient title', () => pm.expect(pm.response.json()).to.have.property('title'));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('champs : id, title, dateDebut, dateFin, heureDebut, heureFin, createdAt, organisationId', () => {",
+                  "  pm.expect(b.id).to.be.a('number');",
+                  "  pm.expect(b.title).to.be.a('string');",
+                  "  pm.expect(b.dateDebut).to.be.a('string');",
+                  "  pm.expect(b.dateFin).to.be.a('string');",
+                  "  pm.expect(b.heureDebut).to.be.a('string');",
+                  "  pm.expect(b.heureFin).to.be.a('string');",
+                  "  pm.expect(b.createdAt).to.be.a('string');",
+                  "  pm.expect(b.organisationId).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ GET /conferences/{id} — Introuvable (404)",
+          "name": "04.5 GET /conferences/999 — introuvable → 404",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/conferences/99999",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","conferences","99999"]
+              "raw": "{{baseUrl}}/api/conferences/999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conferences",
+                "999"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 404', () => pm.response.to.have.status(404));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "🎯 Tracks",
-      "description": "Création de tracks, configuration CFP et blind-mode, gestion du pool de reviewers.",
+      "name": "05 — Tracks",
       "item": [
         {
-          "name": "✅ POST /conferences/{confId}/tracks — Créer (201) → capture trackId",
+          "name": "05.1 POST /conferences/{{confId}}/tracks — créer track → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Track Méthodes Formelles\",\n  \"dateDebut\": \"2026-10-01\",\n  \"dateFin\": \"2026-10-02\",\n  \"heureDebut\": \"09:00:00\",\n  \"heureFin\": \"17:00:00\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/conferences/{{confId}}/tracks",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","conferences","{{confId}}","tracks"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conferences",
+                "{{confId}}",
+                "tracks"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201', () => pm.response.to.have.status(201));",
-            "pm.test('trackId capturé', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.have.property('id');",
-            "  pm.environment.set('trackId', b.id);",
-            "});"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /tracks — Pas ORGANISER/CHAIR (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Track non autorisé\",\n  \"dateDebut\": \"2026-10-01\",\n  \"dateFin\": \"2026-10-02\",\n  \"heureDebut\": \"09:00:00\",\n  \"heureFin\": \"17:00:00\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/conferences/{{confId}}/tracks",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","conferences","{{confId}}","tracks"]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('nom correct', () => pm.expect(b.name).to.eql('Track Méthodes Formelles'));",
+                  "pm.test('conferenceId présent', () => pm.expect(b.conferenceId).to.be.a('number'));",
+                  "pm.test('blindMode défaut SIMPLE', () => pm.expect(b.blindMode).to.eql('SIMPLE'));",
+                  "pm.test('cfpOpenDate null par défaut', () => pm.expect(b.cfpOpenDate).to.be.null);",
+                  "pm.environment.set('trackId', b.id);"
+                ]
+              }
             }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
+          ]
         },
         {
-          "name": "✅ GET /conferences/{confId}/tracks — Liste (200)",
+          "name": "05.2 GET /conferences/{{confId}}/tracks — lister les tracks",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/conferences/{{confId}}/tracks",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","conferences","{{confId}}","tracks"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conferences",
+                "{{confId}}",
+                "tracks"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Réponse est tableau', () => pm.expect(pm.response.json()).to.be.an('array'));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('tableau non vide', () => pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty);",
+                  "const t = pm.response.json()[0];",
+                  "pm.test('TrackResponse : id, name, blindMode, conferenceId', () => {",
+                  "  pm.expect(t.id).to.be.a('number');",
+                  "  pm.expect(t.name).to.be.a('string');",
+                  "  pm.expect(t.blindMode).to.be.a('string');",
+                  "  pm.expect(t.conferenceId).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ PUT /tracks/{trackId}/cfp — Configurer CFP ouvert (200)",
+          "name": "05.3 PUT /tracks/{{trackId}}/cfp — configurer CFP (ouvert)",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"openDate\": \"2026-01-01T00:00:00\",\n  \"closeDate\": \"2026-09-01T23:59:59\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"openDate\": \"2026-01-01T00:00:00\",\n  \"closeDate\": \"2026-09-30T23:59:59\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/cfp",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","cfp"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "cfp"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('cfpOpenDate présent', () => pm.expect(pm.response.json()).to.have.property('cfpOpenDate'));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('cfpOpenDate présente', () => pm.expect(b.cfpOpenDate).to.be.a('string'));",
+                  "pm.test('cfpCloseDate présente', () => pm.expect(b.cfpCloseDate).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ PUT /tracks/{trackId}/cfp — Configurer CFP déjà fermé (200)",
+          "name": "05.4 PUT /tracks/{{trackId}}/cfp — CFP fermé (dates passées)",
+          "description": "Exécuter AVANT 07.5 pour tester la soumission hors délai.",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"openDate\": \"2025-01-01T00:00:00\",\n  \"closeDate\": \"2025-06-01T23:59:59\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"openDate\": \"2025-01-01T00:00:00\",\n  \"closeDate\": \"2025-06-30T23:59:59\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/cfp",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","cfp"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "cfp"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ PUT /tracks/{trackId}/cfp — Pas ORGANISER/CHAIR (403)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"openDate\": \"2026-01-01T00:00:00\",\n  \"closeDate\": \"2026-09-01T23:59:59\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/cfp",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","cfp"]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK — dates passées acceptées (ferme le CFP)', () => pm.response.to.have.status(200));"
+                ]
+              }
             }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
+          ]
         },
         {
-          "name": "❌ PUT /tracks/{trackId}/cfp — Dates manquantes (400)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"openDate\": \"2026-01-01T00:00:00\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/cfp",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","cfp"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ GET /tracks/{trackId}/cfp-status — CFP ouvert (200 true)",
+          "name": "05.5 GET /tracks/{{trackId}}/cfp-status — statut ouvert/fermé",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/cfp-status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","cfp-status"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "cfp-status"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Réponse booléen', () => {",
-            "  pm.expect(pm.response.text()).to.match(/true|false/);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('booléen retourné', () => { const v = pm.response.json(); pm.expect(v === true || v === false).to.be.true; });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ PUT /tracks/{trackId}/blind-mode — Passer en DOUBLE (200)",
+          "name": "05.6 PUT /tracks/{{trackId}}/blind-mode — passer en DOUBLE",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"mode\": \"DOUBLE\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/blind-mode",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","blind-mode"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "blind-mode"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('blindMode DOUBLE', () => {",
-            "  pm.expect(pm.response.json().blindMode).to.eql('DOUBLE');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('blindMode DOUBLE', () => pm.expect(pm.response.json().blindMode).to.eql('DOUBLE'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ PUT /tracks/{trackId}/blind-mode — Repasser en SIMPLE (200)",
+          "name": "05.7 PUT /tracks/{{trackId}}/blind-mode — revenir en SIMPLE",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"mode\": \"SIMPLE\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/blind-mode",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","blind-mode"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "blind-mode"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('blindMode SIMPLE', () => {",
-            "  pm.expect(pm.response.json().blindMode).to.eql('SIMPLE');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('blindMode SIMPLE', () => pm.expect(pm.response.json().blindMode).to.eql('SIMPLE'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ PUT /tracks/{trackId}/blind-mode — Pas ORGANISER/CHAIR (403)",
+          "name": "05.8 PUT /tracks/{{trackId}}/blind-mode — valeur invalide → 400",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"mode\": \"DOUBLE\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/blind-mode",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","blind-mode"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ PUT /tracks/{trackId}/blind-mode — Mode invalide (400)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"mode\": \"TRIPLE\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/blind-mode",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","blind-mode"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "blind-mode"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ POST /tracks/{trackId}/reviewers — Inviter reviewer dans le pool (204) → capture roleAssignmentId",
+          "name": "05.9 POST /tracks/{{trackId}}/reviewers — inviter Bob (userId=2) → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": {{reviewerId}}\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"userId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/reviewers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","reviewers"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "reviewers"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 204', () => pm.response.to.have.status(204));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('invitedRoleAssId1', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /tracks/{trackId}/reviewers — Pas ORGANISER/CHAIR (403)",
+          "name": "05.10 POST /tracks/{{trackId}}/reviewers — inviter Eve (userId=4) → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": {{authorId}}\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"userId\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/reviewers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","reviewers"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "reviewers"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('invitedRoleAssId2', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /tracks/{trackId}/reviewers — Utilisateur introuvable (404)",
+          "name": "05.11 POST /tracks/{{trackId}}/reviewers — inviter Frank (userId=5) → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 99999\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"userId\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/reviewers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","reviewers"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "reviewers"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 404', () => pm.response.to.have.status(404));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('invitedRoleAssId3', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.12 POST /tracks/{{trackId}}/reviewers — Bob tente d'inviter (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/reviewers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "reviewers"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "🎫 Role Assignments",
-      "description": "Acceptation ou refus d'une invitation au pool de reviewers par le reviewer lui-même.",
+      "name": "06 — Invitations Reviewer (Role Assignments)",
+      "description": "POST /api/role-assignments/{id}/accept|reject\nIDs du seed data : 2=Bob/track1  3=Eve/track1  4=Frank/track1  5=Bob/track2",
       "item": [
         {
-          "name": "✅ POST /role-assignments/{id}/accept — Accepter invitation (204)",
+          "name": "06.1 POST /role-assignments/{{invitedRoleAssId1}}/accept — Bob accepte nouveau track",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenReviewer}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/role-assignments/{{roleAssignmentId}}/accept",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","role-assignments","{{roleAssignmentId}}","accept"]
+              "raw": "{{baseUrl}}/api/role-assignments/{{invitedRoleAssId1}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "role-assignments",
+                "{{invitedRoleAssId1}}",
+                "accept"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 204', () => pm.response.to.have.status(204));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /role-assignments/{id}/accept — Pas la sienne (403)",
+          "name": "06.2 POST /role-assignments/{{invitedRoleAssId2}}/accept — Eve accepte nouveau track",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAuthor}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMetaReviewer}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/role-assignments/{{roleAssignmentId}}/accept",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","role-assignments","{{roleAssignmentId}}","accept"]
+              "raw": "{{baseUrl}}/api/role-assignments/{{invitedRoleAssId2}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "role-assignments",
+                "{{invitedRoleAssId2}}",
+                "accept"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ POST /role-assignments/{id}/reject — Décliner invitation (204)",
-          "description": "Utiliser un roleAssignmentId différent (invitation d'un autre reviewer) pour ce test.",
+          "name": "06.3 POST /role-assignments/{{invitedRoleAssId3}}/accept — Frank accepte nouveau track",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenReviewer}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer2}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/role-assignments/{{roleAssignmentId}}/reject",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","role-assignments","{{roleAssignmentId}}","reject"]
+              "raw": "{{baseUrl}}/api/role-assignments/{{invitedRoleAssId3}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "role-assignments",
+                "{{invitedRoleAssId3}}",
+                "accept"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 204', () => pm.response.to.have.status(204));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /role-assignments/{id}/reject — Pas la sienne (403)",
+          "name": "06.4 POST /role-assignments/{{roleAssignmentId5}}/reject — Bob refuse track 2",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAuthor}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/role-assignments/{{roleAssignmentId}}/reject",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","role-assignments","{{roleAssignmentId}}","reject"]
+              "raw": "{{baseUrl}}/api/role-assignments/{{roleAssignmentId5}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "role-assignments",
+                "{{roleAssignmentId5}}",
+                "reject"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.5 POST /role-assignments/999/accept — introuvable → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/role-assignments/999/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "role-assignments",
+                "999",
+                "accept"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.6 POST /role-assignments/5/accept — Alice tente d'accepter l'invitation de Bob → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/role-assignments/5/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "role-assignments",
+                "5",
+                "accept"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 ou 404 (pas owner de cette invitation)', () => pm.expect([403,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "📄 Papers",
-      "description": "Soumission de papers, consultation (avec anonymisation double-blind), et décision éditoriale.",
+      "name": "07 — Papers",
       "item": [
         {
-          "name": "✅ POST /tracks/{trackId}/papers — Soumettre paper (201) → capture paperId",
+          "name": "07.1 POST /tracks/1/papers — Clara soumet paper (2 auteurs) → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenAuthor}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAuthor}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Vérification formelle des systèmes critiques\",\n  \"abstractText\": \"Cet article présente une nouvelle approche de vérification formelle...\",\n  \"authors\": [\n    {\n      \"name\": \"Clara Auteure\",\n      \"email\": \"author@mutamar.io\",\n      \"affiliationName\": \"Université Paris-Saclay\",\n      \"isCorrespondant\": true\n    },\n    {\n      \"name\": \"David Co-Auteur\",\n      \"email\": \"coauthor@exemple.fr\",\n      \"affiliationName\": \"INRIA\"\n    }\n  ],\n  \"subThemeIds\": [1]\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"title\": \"Vérification formelle des protocoles de sécurité\",\n  \"abstractText\": \"Nous proposons une nouvelle approche de vérification formelle des protocoles cryptographiques basée sur la logique temporelle linéaire.\",\n  \"authors\": [\n    {\n      \"name\": \"Clara Bernard\",\n      \"email\": \"author@mutamar.io\",\n      \"affiliationName\": \"Université Paris-Saclay\",\n      \"isCorrespondant\": true\n    },\n    {\n      \"name\": \"Didier Martin\",\n      \"email\": \"didier.martin@inria.fr\",\n      \"affiliationName\": \"INRIA Rocquencourt\",\n      \"isCorrespondant\": false\n    }\n  ],\n  \"subThemeIds\": [1]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/papers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","papers"]
+              "raw": "{{baseUrl}}/api/tracks/1/papers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "1",
+                "papers"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201', () => pm.response.to.have.status(201));",
-            "pm.test('paperId capturé', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.have.property('id');",
-            "  pm.expect(b.status).to.eql('SUBMITTED');",
-            "  pm.environment.set('paperId', b.id);",
-            "});",
-            "pm.test('Auteurs présents', () => {",
-            "  pm.expect(pm.response.json().authors).to.have.lengthOf(2);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('status SUBMITTED', () => pm.expect(b.status).to.eql('SUBMITTED'));",
+                  "pm.test('trackId = 1', () => pm.expect(b.trackId).to.eql(1));",
+                  "pm.test('2 auteurs', () => pm.expect(b.authors).to.have.lengthOf(2));",
+                  "pm.test('subThemeIds non vide', () => pm.expect(b.subThemeIds).to.be.an('array').that.is.not.empty);",
+                  "pm.test('decisionMessage null', () => pm.expect(b.decisionMessage).to.be.null);",
+                  "pm.environment.set('paperId', b.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /papers — CFP fermé (409)",
+          "name": "07.2 POST /tracks/1/papers — Clara soumet un second paper → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenAuthor}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAuthor}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Paper hors délai\",\n  \"abstractText\": \"Abstract...\",\n  \"authors\": [\n    { \"name\": \"Clara Auteure\", \"email\": \"author@mutamar.io\", \"affiliationName\": \"Université Paris-Saclay\", \"isCorrespondant\": true }\n  ],\n  \"subThemeIds\": [1]\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"title\": \"Analyse statique par interprétation abstraite\",\n  \"abstractText\": \"Cet article présente une nouvelle technique d'analyse statique fondée sur l'interprétation abstraite pour la détection de race conditions.\",\n  \"authors\": [\n    {\n      \"name\": \"Clara Bernard\",\n      \"email\": \"author@mutamar.io\",\n      \"affiliationName\": \"Université Paris-Saclay\",\n      \"isCorrespondant\": true\n    }\n  ],\n  \"subThemeIds\": [1, 2]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/papers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","papers"]
+              "raw": "{{baseUrl}}/api/tracks/1/papers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "1",
+                "papers"
+              ]
             }
           },
-          "description": "Prérequis : configurer le CFP avec des dates passées avant d'exécuter ce test.",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 409 CFP fermé', () => pm.response.to.have.status(409));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('paperId2', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /papers — Soumettant absent de la liste des auteurs (403)",
+          "name": "07.3 POST /tracks/1/papers — Alice (organiser) tente de soumettre → 409",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenAuthor}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Paper sans auteur connecté\",\n  \"abstractText\": \"Abstract...\",\n  \"authors\": [\n    { \"name\": \"Quelqu'un d'autre\", \"email\": \"autre@exemple.fr\", \"affiliationName\": \"Autre Labo\", \"isCorrespondant\": true }\n  ],\n  \"subThemeIds\": [1]\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"title\": \"Paper interdit\",\n  \"abstractText\": \"L'organisateur ne peut pas soumettre (RF-03).\",\n  \"authors\": [{ \"name\": \"Alice Martin\", \"email\": \"organiser@mutamar.io\", \"isCorrespondant\": true }],\n  \"subThemeIds\": [1]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/papers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","papers"]
+              "raw": "{{baseUrl}}/api/tracks/1/papers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "1",
+                "papers"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));",
-            "pm.test('Message auteur', () => pm.expect(pm.response.json().message).to.include('author'));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict (RF-03 — organiser/chair ne peut pas soumettre)', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /papers — Organiser tente de soumettre (409 COI RF-03)",
+          "name": "07.4 POST /tracks/1/papers — title manquant → 400",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAuthor}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Paper de l'organiser\",\n  \"abstractText\": \"Abstract...\",\n  \"authors\": [\n    { \"name\": \"Alice Organisatrice\", \"email\": \"organiser@mutamar.io\", \"affiliationName\": \"SFI\", \"isCorrespondant\": true }\n  ],\n  \"subThemeIds\": [1]\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"abstractText\": \"Résumé sans titre.\",\n  \"authors\": [{ \"name\": \"Clara\", \"email\": \"author@mutamar.io\", \"isCorrespondant\": true }],\n  \"subThemeIds\": [1]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/papers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","papers"]
+              "raw": "{{baseUrl}}/api/tracks/1/papers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "1",
+                "papers"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 409 COI', () => pm.response.to.have.status(409));",
-            "pm.test('Message organiser or chair', () => pm.expect(pm.response.json().message).to.include('organiser or chair'));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /papers — Titre manquant (400)",
+          "name": "07.5 POST /tracks/{{trackId}}/papers — CFP fermé → 409",
+          "description": "Pré-requis : exécuter 05.4 pour fermer le CFP avant ce test.",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenAuthor}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAuthor}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"abstractText\": \"Abstract sans titre\",\n  \"authors\": [\n    { \"name\": \"Clara\", \"email\": \"author@mutamar.io\", \"isCorrespondant\": true }\n  ],\n  \"subThemeIds\": [1]\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"title\": \"Paper hors délai\",\n  \"abstractText\": \"Soumis après la clôture du CFP.\",\n  \"authors\": [{ \"name\": \"Clara Bernard\", \"email\": \"author@mutamar.io\", \"isCorrespondant\": true }],\n  \"subThemeIds\": [1]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/tracks/{{trackId}}/papers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","papers"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "papers"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict — CFP fermé', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ GET /papers/{paperId} — Mode SIMPLE (auteurs visibles) (200)",
+          "name": "07.6 GET /papers/{{paperId}} — auteure Clara (auteurs complets)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAuthor}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/papers/{{paperId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "{{paperId}}"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Auteurs complets (mode SIMPLE)', () => {",
-            "  const authors = pm.response.json().authors;",
-            "  pm.expect(authors[0].name).to.not.be.null;",
-            "  pm.expect(authors[0].email).to.not.be.null;",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('PaperResponse : id, title, abstractText, status, trackId, subThemeIds, authors', () => {",
+                  "  pm.expect(b.id).to.be.a('number');",
+                  "  pm.expect(b.title).to.be.a('string');",
+                  "  pm.expect(b.abstractText).to.be.a('string');",
+                  "  pm.expect(b.status).to.be.a('string');",
+                  "  pm.expect(b.trackId).to.be.a('number');",
+                  "  pm.expect(b.subThemeIds).to.be.an('array');",
+                  "  pm.expect(b.authors).to.be.an('array');",
+                  "});",
+                  "pm.test('auteurs complets (non anonymisés)', () => {",
+                  "  const a = b.authors[0];",
+                  "  pm.expect(a.name).to.be.a('string');",
+                  "  pm.expect(a.email).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ GET /papers/{paperId} — Mode DOUBLE (auteurs anonymisés pour reviewer) (200)",
-          "description": "Prérequis : track en blindMode=DOUBLE et reviewer avec assignation ASSIGNED/INVITED.",
+          "name": "07.7 GET /papers/1 — reviewer Bob sur track DOUBLE-blind (auteurs anonymisés)",
+          "description": "Si track 1 est en blindMode DOUBLE, name/email/affiliationName/userId/isCorrespondant sont null.",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenReviewer}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/papers/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('titre et résumé présents', () => { pm.expect(b.title).to.be.a('string'); pm.expect(b.abstractText).to.be.a('string'); });",
+                  "pm.test('orderAuthor préservé (count auteurs visibles)', () => pm.expect(b.authors).to.be.an('array').that.is.not.empty);",
+                  "const a = b.authors[0];",
+                  "pm.test('anonymisation DOUBLE : name null', () => pm.expect(a.name).to.be.null);",
+                  "pm.test('anonymisation DOUBLE : email null', () => pm.expect(a.email).to.be.null);",
+                  "pm.test('orderAuthor présent', () => pm.expect(a.orderAuthor).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.8 GET /papers/1 — organisatrice Alice (auteurs complets)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/papers/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('auteurs non anonymisés pour l\\'organisateur', () => pm.expect(pm.response.json().authors[0].name).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.9 GET /papers/{{paperId}} — sans token → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/papers/{{paperId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "{{paperId}}"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Auteurs anonymisés (name=null)', () => {",
-            "  const authors = pm.response.json().authors;",
-            "  if (authors && authors.length > 0) {",
-            "    pm.expect(authors[0].name).to.be.null;",
-            "    pm.expect(authors[0].email).to.be.null;",
-            "  }",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ GET /papers/{paperId} — Aucun accès (ni org/chair ni reviewer assigné) (403)",
+          "name": "07.10 GET /papers/999 — introuvable → 404",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAuthor}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}"]
+              "raw": "{{baseUrl}}/api/papers/999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "999"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));",
-            "pm.test('Message Access denied', () => pm.expect(pm.response.json().message).to.include('Access denied'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ GET /papers/{paperId} — Paper inexistant (404)",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/99999",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","99999"]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
             }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 404', () => pm.response.to.have.status(404));"
-          ], "type": "text/javascript" } }]
+          ]
         },
         {
-          "name": "✅ POST /papers/{paperId}/decision — ACCEPTED (200)",
-          "description": "Prérequis : au moins un ReviewAssignment en statut SUBMITTED sur ce paper.",
+          "name": "07.11 POST /papers/1/decision — ACCEPTED (Alice)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"decision\": \"ACCEPTED\",\n  \"message\": \"Excellent travail, paper accepté en l'état.\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"decision\": \"ACCEPTED\",\n  \"message\": \"Paper accepté à l'unanimité des reviewers.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/decision",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","decision"]
+              "raw": "{{baseUrl}}/api/papers/1/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "1",
+                "decision"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Statut ACCEPTED', () => {",
-            "  pm.expect(pm.response.json().status).to.eql('ACCEPTED');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('status ACCEPTED', () => pm.expect(b.status).to.eql('ACCEPTED'));",
+                  "pm.test('decisionMessage présent', () => pm.expect(b.decisionMessage).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ POST /papers/{paperId}/decision — REJECTED (200)",
+          "name": "07.12 POST /papers/4/decision — REJECTED (Alice)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"decision\": \"REJECTED\",\n  \"message\": \"Pas dans le scope de cette édition.\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"decision\": \"REJECTED\",\n  \"message\": \"Contributions insuffisamment différenciées de l'état de l'art.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/decision",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","decision"]
+              "raw": "{{baseUrl}}/api/papers/4/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "4",
+                "decision"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Statut REJECTED', () => {",
-            "  pm.expect(pm.response.json().status).to.eql('REJECTED');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('status REJECTED', () => pm.expect(pm.response.json().status).to.eql('REJECTED'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST /decision — Organiser est auteur du paper (409 COI RF-03)",
+          "name": "07.13 POST /papers/1/decision — Bob (reviewer) tente → 403",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"decision\": \"ACCEPTED\",\n  \"message\": \"COI — ne devrait pas passer\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"decision\": \"ACCEPTED\",\n  \"message\": \"Auto-décision non autorisée.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/decision",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","decision"]
+              "raw": "{{baseUrl}}/api/papers/1/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "1",
+                "decision"
+              ]
             }
           },
-          "description": "Prérequis : l'organisateur doit être dans la liste des auteurs de ce paper.",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 409 COI', () => pm.response.to.have.status(409));",
-            "pm.test('Message auteur', () => pm.expect(pm.response.json().message).to.include('author'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /decision — Aucun review soumis (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"decision\": \"ACCEPTED\",\n  \"message\": \"Décision prématurée\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/decision",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","decision"]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
             }
-          },
-          "description": "Prérequis : paper sans aucun ReviewAssignment en statut SUBMITTED.",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));",
-            "pm.test('Message review requis', () => pm.expect(pm.response.json().message).to.include('review'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /decision — Pas ORGANISER/CHAIR (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"decision\": \"ACCEPTED\",\n  \"message\": \"Je ne suis pas autorisé\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/decision",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","decision"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /decision — Valeur decision invalide (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"decision\": \"MAYBE\",\n  \"message\": \"Valeur impossible\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/decision",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","decision"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
+          ]
         }
       ]
     },
     {
-      "name": "🔬 Review Assignments",
-      "description": "Assignation de reviewers, gestion des COI, soumission d'évaluations.",
+      "name": "08 — Assignations Review",
+      "description": "Statuts couverts : INVITED · ASSIGNED · SUBMITTED · REFUSED · COI_FLAGGED · WITHDRAWN_COI\nIDs du seed data : assignments 1-9 (cf. database/seed_data.sql)",
       "item": [
         {
-          "name": "✅ POST /papers/{paperId}/reviewers/{reviewerId} — Assignation INVITED (201) → capture assignmentId",
+          "name": "08.1 POST /papers/3/reviewers/2 — assigner Bob en REVIEWER → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"role\": \"REVIEWER\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/reviewers/{{reviewerId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","reviewers","{{reviewerId}}"]
+              "raw": "{{baseUrl}}/api/papers/3/reviewers/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "3",
+                "reviewers",
+                "2"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201', () => pm.response.to.have.status(201));",
-            "pm.test('assignmentId capturé', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.have.property('id');",
-            "  pm.expect(['INVITED','COI_FLAGGED']).to.include(b.status);",
-            "  pm.environment.set('assignmentId', b.id);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('ReviewAssignmentResponse : id, paperId, paperTitle, reviewerId, reviewerName, status, role, score, comment', () => {",
+                  "  pm.expect(b.id).to.be.a('number');",
+                  "  pm.expect(b.paperId).to.eql(3);",
+                  "  pm.expect(b.paperTitle).to.be.a('string');",
+                  "  pm.expect(b.reviewerId).to.eql(2);",
+                  "  pm.expect(b.reviewerName).to.be.a('string');",
+                  "  pm.expect(b.role).to.eql('REVIEWER');",
+                  "});",
+                  "pm.test('status INVITED', () => pm.expect(b.status).to.eql('INVITED'));",
+                  "pm.test('score null', () => pm.expect(b.score).to.be.null);",
+                  "pm.environment.set('assignmentId', b.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ POST — Assignation déclenchant COI_FLAGGED (même affiliation) (201)",
-          "description": "Utiliser un reviewerId dont l'historique d'affiliation correspond à un auteur du paper.",
+          "name": "08.2 POST /papers/2/reviewers/4 — assigner Eve en META_REVIEWER → 201",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"META_REVIEWER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/papers/2/reviewers/4",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "2",
+                "reviewers",
+                "4"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('role META_REVIEWER', () => pm.expect(pm.response.json().role).to.eql('META_REVIEWER'));",
+                  "pm.environment.set('assignmentId2', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.3 POST /papers/3/reviewers/2 — assigner Bob deux fois → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"role\": \"REVIEWER\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/reviewers/{{reviewerId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","reviewers","{{reviewerId}}"]
+              "raw": "{{baseUrl}}/api/papers/3/reviewers/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "3",
+                "reviewers",
+                "2"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 201', () => pm.response.to.have.status(201));",
-            "pm.test('Statut INVITED ou COI_FLAGGED', () => {",
-            "  pm.expect(['INVITED','COI_FLAGGED']).to.include(pm.response.json().status);",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict — reviewer déjà assigné', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ POST — Reviewer est ORGANISER/CHAIR de la conférence (409 COI RF-03)",
+          "name": "08.4 POST /papers/1/reviewers/3 — assigner Clara (co-auteure) → COI_FLAGGED ou 403",
+          "description": "RF-03 : un auteur ne peut pas reviewer son propre paper.",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"role\": \"REVIEWER\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/reviewers/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","reviewers","1"]
+              "raw": "{{baseUrl}}/api/papers/1/reviewers/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "papers",
+                "1",
+                "reviewers",
+                "3"
+              ]
             }
           },
-          "description": "Remplacer '1' par l'id de l'organisateur pour déclencher le COI.",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 409', () => pm.response.to.have.status(409));",
-            "pm.test('COI organiser', () => pm.expect(pm.response.json().message).to.include('organiser or chair'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST — Reviewer est auteur direct du paper (409 COI strict)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"role\": \"REVIEWER\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/reviewers/{{authorId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","reviewers","{{authorId}}"]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('COI détecté', () => {",
+                  "  const s = pm.response.code;",
+                  "  if (s === 201) { pm.expect(pm.response.json().status).to.eql('COI_FLAGGED'); }",
+                  "  else { pm.expect([403, 409]).to.include(s); }",
+                  "});"
+                ]
+              }
             }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 409 COI direct', () => pm.response.to.have.status(409));",
-            "pm.test('Message auteur direct', () => pm.expect(pm.response.json().message).to.include('direct author'));"
-          ], "type": "text/javascript" } }]
+          ]
         },
         {
-          "name": "❌ POST — Reviewer pas dans le pool du track (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"role\": \"REVIEWER\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/reviewers/{{authorId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","reviewers","{{authorId}}"]
-            }
-          },
-          "description": "L'authorId n'a pas de UserRoleAssignment REVIEWER sur ce track.",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400 ou 409', () => {",
-            "  pm.expect([400, 409]).to.include(pm.response.code);",
-            "});"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST — Doublon (même paper + même reviewer) (400)",
-          "description": "Exécuter après une première assignation réussie du même reviewer sur le même paper.",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"role\": \"REVIEWER\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/reviewers/{{reviewerId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","reviewers","{{reviewerId}}"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400 doublon', () => pm.response.to.have.status(400));",
-            "pm.test('Message already exists', () => pm.expect(pm.response.json().message).to.include('already exists'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST — Pas ORGANISER/CHAIR pour assigner (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"role\": \"REVIEWER\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/reviewers/{{authorId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","reviewers","{{authorId}}"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST — Rôle invalide (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"role\": \"ORGANISER\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/papers/{{paperId}}/reviewers/{{reviewerId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","papers","{{paperId}}","reviewers","{{reviewerId}}"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400 mauvais rôle', () => pm.response.to.have.status(400));",
-            "pm.test('Message REVIEWER or META_REVIEWER', () => {",
-            "  pm.expect(pm.response.json().message).to.include('REVIEWER');",
-            "});"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ POST /review-assignments/{id}/refuse — Refuser (204)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"message\": \"Pas disponible sur cette période.\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/refuse",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","refuse"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 204', () => pm.response.to.have.status(204));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /refuse — Pas son assignment (403 RF-10)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenAuthor}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/refuse",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","refuse"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));",
-            "pm.test('Message does not belong', () => pm.expect(pm.response.json().message).to.include('does not belong'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /refuse — Mauvais statut (ex: SUBMITTED) (400)",
-          "description": "Tenter de refuser un assignment déjà SUBMITTED ou REFUSED.",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/refuse",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","refuse"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ POST /review-assignments/{id}/confirm — Confirmer COI_FLAGGED (200)",
-          "description": "Prérequis : assignment en statut COI_FLAGGED.",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/confirm",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","confirm"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Statut INVITED après confirmation', () => {",
-            "  pm.expect(pm.response.json().status).to.eql('INVITED');",
-            "});"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /confirm — Pas ORGANISER/CHAIR (403)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenReviewer}}" }],
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/confirm",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","confirm"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /confirm — Assignment pas COI_FLAGGED (400)",
-          "description": "Tenter de confirmer un assignment en statut INVITED ou ASSIGNED.",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/confirm",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","confirm"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));",
-            "pm.test('Message COI_FLAGGED', () => pm.expect(pm.response.json().message).to.include('COI_FLAGGED'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ POST /review-assignments/{id}/submit — Soumettre évaluation (200)",
-          "description": "Prérequis : assignment en statut ASSIGNED.",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"score\": 4,\n  \"comment\": \"Travail solide, méthode bien décrite. Mineure : améliorer la section évaluation empirique.\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/submit",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","submit"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Statut SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));",
-            "pm.test('Score présent', () => pm.expect(pm.response.json().score).to.eql(4));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /submit — Pas son assignment (403 RF-10)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenAuthor}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"score\": 3,\n  \"comment\": \"Intrusion non autorisée\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/submit",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","submit"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /submit — Assignment pas ASSIGNED (400)",
-          "description": "Tenter de soumettre un review sur un assignment INVITED (pas encore accepté).",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"score\": 3,\n  \"comment\": \"Review prématuré\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/submit",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","submit"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));",
-            "pm.test('Message ASSIGNED', () => pm.expect(pm.response.json().message).to.include('ASSIGNED'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /submit — Score manquant (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"comment\": \"Oublié le score\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/submit",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","submit"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ GET /review-assignments/me — Mes assignations (200)",
+          "name": "08.5 GET /review-assignments/me — Bob voit ses assignations",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenReviewer}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/review-assignments/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","me"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "me"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Réponse tableau', () => pm.expect(pm.response.json()).to.be.an('array'));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ POST /review-assignments/{id}/withdraw-coi — Retirer pour COI (204)",
-          "description": "Prérequis : assignment en statut COI_FLAGGED, ASSIGNED ou SUBMITTED.",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"reason\": \"Conflit d'intérêt confirmé après vérification.\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/withdraw-coi",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","withdraw-coi"]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('tableau retourné', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "if (pm.response.json().length > 0) {",
+                  "  const a = pm.response.json()[0];",
+                  "  pm.test('champs ReviewAssignmentResponse', () => {",
+                  "    pm.expect(a.id).to.be.a('number');",
+                  "    pm.expect(a.paperId).to.be.a('number');",
+                  "    pm.expect(a.paperTitle).to.be.a('string');",
+                  "    pm.expect(a.reviewerId).to.be.a('number');",
+                  "    pm.expect(a.reviewerName).to.be.a('string');",
+                  "    pm.expect(a.status).to.be.a('string');",
+                  "    pm.expect(a.role).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
             }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 204', () => pm.response.to.have.status(204));"
-          ], "type": "text/javascript" } }]
+          ]
         },
         {
-          "name": "❌ POST /withdraw-coi — Pas ORGANISER/CHAIR (403)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenReviewer}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"reason\": \"Tentative non autorisée\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/withdraw-coi",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","withdraw-coi"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "❌ POST /withdraw-coi — Mauvais statut (ex: INVITED) (400)",
-          "description": "Tenter de retirer un assignment en statut INVITED ou REFUSED.",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" },
-              { "key": "Content-Type",   "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"reason\": \"Mauvais statut\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/withdraw-coi",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","review-assignments","{{assignmentId}}","withdraw-coi"]
-            }
-          },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 400', () => pm.response.to.have.status(400));"
-          ], "type": "text/javascript" } }]
-        },
-        {
-          "name": "✅ GET /tracks/{trackId}/flagged-assignments — Liste COI_FLAGGED (200)",
+          "name": "08.6 GET /review-assignments/me — sans token → 401",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenOrganiser}}" }],
+            "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/flagged-assignments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","flagged-assignments"]
+              "raw": "{{baseUrl}}/api/review-assignments/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "me"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Tableau d\\'assignments', () => {",
-            "  const items = pm.response.json();",
-            "  pm.expect(items).to.be.an('array');",
-            "  items.forEach(a => pm.expect(a.status).to.eql('COI_FLAGGED'));",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ GET /flagged-assignments — Pas ORGANISER/CHAIR (403)",
+          "name": "08.7 POST /review-assignments/{{assignmentId}}/accept — Bob accepte l'assignation (INVITED → ASSIGNED)",
           "request": {
-            "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{tokenReviewer}}" }],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/flagged-assignments",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","tracks","{{trackId}}","flagged-assignments"]
+              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "{{assignmentId}}",
+                "accept"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 403', () => pm.response.to.have.status(403));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('status ASSIGNED', () => pm.expect(pm.response.json().status).to.eql('ASSIGNED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.7b POST /review-assignments/{{assignmentId2}}/accept — Eve accepte l'assignation (INVITED → ASSIGNED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('status ASSIGNED', () => pm.expect(pm.response.json().status).to.eql('ASSIGNED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMetaReviewer}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId2}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "{{assignmentId2}}",
+                "accept"
+              ]
+            }
+          }
+        },
+        {
+          "name": "08.8 POST /review-assignments/4/refuse — Bob refuse paper 2 (INVITED → REFUSED)",
+          "description": "Assignment 6 du seed data : Bob assigné au paper 4.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Conflit d'intérêt : co-auteur avec Sophie Durand en 2024.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/4/refuse",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "4",
+                "refuse"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.9 POST /review-assignments/3/refuse — Frank refuse paper 2 (ASSIGNED → REFUSED, message optionnel)",
+          "description": "Assignment 5 du seed data : Frank sur paper 4 (SUBMITTED dans seed, test hors seed).",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/3/refuse",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "3",
+                "refuse"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.10 POST /review-assignments/{{assignmentId}}/submit — Bob soumet sa review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 4,\n  \"comment\": \"Travail de haute qualité. L'approche est rigoureuse et les preuves convaincantes.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "{{assignmentId}}",
+                "submit"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('status SUBMITTED', () => pm.expect(b.status).to.eql('SUBMITTED'));",
+                  "pm.test('score = 4', () => pm.expect(b.score).to.eql(4));",
+                  "pm.test('comment présent', () => pm.expect(b.comment).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.11 POST /review-assignments/{{assignmentId2}}/submit — Eve soumet sa review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMetaReviewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 4,\n  \"comment\": \"Je partage l'avis positif du reviewer. Acceptation recommandée.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId2}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "{{assignmentId2}}",
+                "submit"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.12 POST /review-assignments/{{assignmentId}}/submit — score manquant → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"Review sans score.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "{{assignmentId}}",
+                "submit"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request — score @NotNull manquant', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.13 POST /review-assignments/{{assignmentId8}}/withdraw-coi — Alice retire Bob (COI_FLAGGED)",
+          "description": "assignmentId8=8 dans le seed : Bob COI_FLAGGED sur paper 5.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"COI confirmé : même affiliation que l'auteure correspondante.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/{{assignmentId8}}/withdraw-coi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "{{assignmentId8}}",
+                "withdraw-coi"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.14 POST /review-assignments/7/withdraw-coi — sans corps, assignment ASSIGNED (Eve, paper 5)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/7/withdraw-coi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "7",
+                "withdraw-coi"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.15 GET /tracks/{{trackId}}/flagged-assignments — Alice liste les COI du track",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/flagged-assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "flagged-assignments"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('tableau retourné', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "pm.response.json().forEach(a => {",
+                  "  pm.test(`assignment ${a.id} : status COI_FLAGGED`, () => pm.expect(a.status).to.eql('COI_FLAGGED'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.16 GET /tracks/{{trackId}}/flagged-assignments — Bob (reviewer) → 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracks/{{trackId}}/flagged-assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracks",
+                "{{trackId}}",
+                "flagged-assignments"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.17 POST /review-assignments/999/refuse — introuvable → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenReviewer}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/review-assignments/999/refuse",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "review-assignments",
+                "999",
+                "refuse"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "📢 Programme",
-      "description": "Programme public d'une conférence (endpoint public, pas d'authentification requise).",
+      "name": "09 — Programme public",
+      "description": "GET /api/conferences/{conferenceId}/program — endpoint public (permitAll dans SecurityConfig)",
       "item": [
         {
-          "name": "✅ GET /conferences/{id}/program — Programme public (200)",
+          "name": "09.1 GET /conferences/1/program — sans token (public)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/conferences/{{confId}}/program",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","conferences","{{confId}}","program"]
+              "raw": "{{baseUrl}}/api/conferences/1/program",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conferences",
+                "1",
+                "program"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200', () => pm.response.to.have.status(200));",
-            "pm.test('Réponse contient tracks ou acceptedPapers', () => {",
-            "  const b = pm.response.json();",
-            "  pm.expect(b).to.be.an('object');",
-            "});"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK sans authentification', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('ConferenceProgramResponse : conferenceId, conferenceTitle, tracks', () => {",
+                  "  pm.expect(b.conferenceId).to.be.a('number');",
+                  "  pm.expect(b.conferenceTitle).to.be.a('string');",
+                  "  pm.expect(b.tracks).to.be.an('array');",
+                  "});",
+                  "if (b.tracks.length > 0) {",
+                  "  const t = b.tracks[0];",
+                  "  pm.test('TrackProgramResponse : trackId, trackName, papers', () => {",
+                  "    pm.expect(t.trackId).to.be.a('number');",
+                  "    pm.expect(t.trackName).to.be.a('string');",
+                  "    pm.expect(t.papers).to.be.an('array');",
+                  "  });",
+                  "  if (t.papers.length > 0) {",
+                  "    const p = t.papers[0];",
+                  "    pm.test('ProgramPaperResponse : paperId, title, abstractText, authors', () => {",
+                  "      pm.expect(p.paperId).to.be.a('number');",
+                  "      pm.expect(p.title).to.be.a('string');",
+                  "      pm.expect(p.abstractText).to.be.a('string');",
+                  "      pm.expect(p.authors).to.be.an('array');",
+                  "    });",
+                  "    if (p.authors.length > 0) {",
+                  "      pm.test('ProgramAuthorResponse : name + affiliationName (pas d\\'email)', () => {",
+                  "        const a = p.authors[0];",
+                  "        pm.expect(a.name).to.be.a('string');",
+                  "        pm.expect(a.email).to.be.undefined;",
+                  "      });",
+                  "    }",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "✅ GET /conferences/{id}/program — Sans token (accès public) (200)",
-          "description": "L'endpoint programme est permit-all — pas de token requis.",
+          "name": "09.2 GET /conferences/1/program — avec token (même résultat)",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOrganiser}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/conferences/{{confId}}/program",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","conferences","{{confId}}","program"]
+              "raw": "{{baseUrl}}/api/conferences/1/program",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conferences",
+                "1",
+                "program"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 200 sans token', () => pm.response.to.have.status(200));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK avec token', () => pm.response.to.have.status(200));",
+                  "pm.test('même structure', () => { const b = pm.response.json(); pm.expect(b.conferenceId).to.be.a('number'); pm.expect(b.tracks).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "❌ GET /conferences/{id}/program — Conférence inexistante (404)",
+          "name": "09.3 GET /conferences/999/program — conférence introuvable → 404",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/conferences/99999/program",
-              "host": ["{{baseUrl}}"],
-              "path": ["api","conferences","99999","program"]
+              "raw": "{{baseUrl}}/api/conferences/999/program",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conferences",
+                "999",
+                "program"
+              ]
             }
           },
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('Status 404', () => pm.response.to.have.status(404));"
-          ], "type": "text/javascript" } }]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

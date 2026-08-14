@@ -61,6 +61,14 @@ public class ReviewAssignmentController {
         return reviewAssignmentService.listMyAssignments(current.getId());
     }
 
+    @PostMapping("/api/review-assignments/{id}/accept")
+    public ReviewAssignmentResponse accept(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long id) {
+        User current = userService.getByEmail(userDetails.getUsername());
+        return reviewAssignmentService.acceptAssignment(current.getId(), id);
+    }
+
     @PostMapping("/api/review-assignments/{id}/confirm")
     public ReviewAssignmentResponse confirm(
             @AuthenticationPrincipal UserDetails userDetails,

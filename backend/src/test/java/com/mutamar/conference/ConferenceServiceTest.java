@@ -15,6 +15,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -33,6 +35,9 @@ class ConferenceServiceTest {
 
     @Test
     void create_shouldThrow_whenUserIsNotOrganiser() {
+        Organisation org = new Organisation();
+        org.setId(5L);
+        when(organisationRepository.findById(5L)).thenReturn(Optional.of(org));
         when(authorizationService.hasActiveRole(1L, Role.ORGANISER, ScopeType.ORGANISATION, 5L))
                 .thenReturn(false);
 

@@ -40,11 +40,11 @@ public class OrganisationService {
 
     @Transactional(readOnly = true)
     public OrganisationResponse getById(Long currentUserId, Long orgId) {
+        Organisation org = organisationRepository.findById(orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organisation not found: " + orgId));
         if (!authorizationService.hasActiveRole(currentUserId, Role.ORGANISER, ScopeType.ORGANISATION, orgId)) {
             throw new ForbiddenException("Access denied to organisation " + orgId);
         }
-        Organisation org = organisationRepository.findById(orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("Organisation not found: " + orgId));
         return OrganisationResponse.from(org);
     }
 }

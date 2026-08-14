@@ -152,13 +152,15 @@ public class PaperService {
         boolean isChair = authorizationService.hasActiveRole(currentUserId, Role.CHAIR_CONFERENCE, ScopeType.CONFERENCE, confId);
         boolean isAssignedReviewer = reviewAssignmentRepository
                 .existsByPaperIdAndReviewerIdAndStatusIn(paperId, currentUserId, ACTIVE_REVIEWER_STATUSES);
+        boolean isAuthor = paper.getAuthors().stream()
+                .anyMatch(a -> a.getUser() != null && currentUserId.equals(a.getUser().getId()));
 
-        if (!isOrganiser && !isChair && !isAssignedReviewer) {
+        if (!isOrganiser && !isChair && !isAssignedReviewer && !isAuthor) {
             throw new ForbiddenException("Access denied to paper " + paperId);
         }
 
         boolean shouldAnonymize = paper.getTrack().getBlindMode() == BlindMode.DOUBLE
-                && !isOrganiser && !isChair;
+                && !isOrganiser && !isChair && !isAuthor;
 
         return PaperResponse.from(paper, shouldAnonymize);
     }

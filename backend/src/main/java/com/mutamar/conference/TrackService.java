@@ -115,7 +115,7 @@ public class TrackService {
     }
 
     @Transactional
-    public void addReviewerToPool(Long currentUserId, Long trackId, Long userToInviteId) {
+    public UserRoleAssignment addReviewerToPool(Long currentUserId, Long trackId, Long userToInviteId) {
         
         Track track = trackRepository.findById(trackId)
                 .orElseThrow(() -> new ResourceNotFoundException("Track not found: " + trackId));
@@ -156,7 +156,7 @@ public class TrackService {
         //TODO: Send email invitation to userToInvite with a link to accept the role assignment
         //TODO: add a log entry for this action
 
-        userRoleAssignmentRepository.save(assignment);
+        return userRoleAssignmentRepository.save(assignment);
     }
 
     @Transactional(readOnly = true)

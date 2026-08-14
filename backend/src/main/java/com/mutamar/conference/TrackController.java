@@ -6,6 +6,7 @@ import com.mutamar.conference.dto.CreateTrackRequest;
 import com.mutamar.conference.dto.InviteReviewerRequest;
 import com.mutamar.conference.dto.TrackResponse;
 import com.mutamar.identity.User;
+import com.mutamar.identity.UserRoleAssignmentResponse;
 import com.mutamar.identity.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -61,11 +62,11 @@ public class TrackController {
     }
 
     @PostMapping("/api/tracks/{trackId}/reviewers")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void inviteReviewer(@AuthenticationPrincipal UserDetails userDetails,
+    @ResponseStatus(HttpStatus.CREATED)
+    public UserRoleAssignmentResponse inviteReviewer(@AuthenticationPrincipal UserDetails userDetails,
                                @PathVariable Long trackId,
                                @Valid @RequestBody InviteReviewerRequest request) {
         User current = userService.getByEmail(userDetails.getUsername());
-        trackService.addReviewerToPool(current.getId(), trackId, request.getUserId());
+        return UserRoleAssignmentResponse.from(trackService.addReviewerToPool(current.getId(), trackId, request.getUserId()));
     }
 }

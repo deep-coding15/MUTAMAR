@@ -3,6 +3,7 @@ package com.mutamar.common.exception;
 import com.mutamar.conference.exception.CfpClosedException;
 import com.mutamar.identity.exception.EmailAlreadyUsedException;
 import com.mutamar.identity.exception.UserNotFoundException;
+import com.mutamar.common.exception.ConflictException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -50,6 +51,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictOfInterestException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleConflictOfInterest(ConflictOfInterestException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleConflict(ConflictException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 
